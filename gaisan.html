@@ -76,13 +76,13 @@ initAuth();
   <div class="btns"><button onclick="calc()">概算を出す</button><button class="sec" onclick="window.print()">印刷／PDF</button><button class="sec" onclick="fillSample()">例を入れる</button></div>
  </div>
 </div>
-<div><div class="card" id="sheet"><div class="warn noprint">左の項目を入れて「概算を出す」を押してください。黄色の「仮」は実績の面積待ちの幅です。</div></div></div>
+<div><div class="card" id="sheet"><div class="warn noprint">左の項目を入れて「概算を出す」を押してください。黄色の「仮」は実績の面積待ちの幅、青の「書籍」はリフォームマニュアル（2017年・関東）の見積例を下限にした幅です。</div></div></div>
 </div>
 <script src="gaisan-master.js"></script>
 <script>
 const M=window.GAISAN_MASTER; document.getElementById('mver').textContent='マスタ '+M.version;
 const $=id=>document.getElementById(id); const man=v=>(v/10000).toLocaleString('ja-JP',{maximumFractionDigits:0})+'万円';
-const K=(o)=>o.kari?'<span class="kari">仮</span>':'';
+const K=(o)=>(o.moto?'<span class="kari" style="background:#e3ecf7;color:#1f4e78;border-color:#9db4cf">書籍</span>':'')+(o.kari?'<span class="kari">仮</span>':'');
 function init(){
   $('yoto').innerHTML=M.yoto.map(y=>`<option value="${y.id}">${y.name}${y.kari?'（仮）':''}</option>`).join('');
   $('genjo').innerHTML=M.genjo.map(g=>`<option value="${g.id}">${g.name}${g.k!==1?'（×'+g.k+'）':''}</option>`).join('');
@@ -105,7 +105,7 @@ function calc(){
   if(!isB){ if(!m2){alert('施工面積を入れてください');return}
     lo=y.low*m2*g.k*gj.k; hi=y.high*m2*g.k*gj.k; konkyo.push(`${m2}㎡ × ${y.low.toLocaleString()}〜${y.high.toLocaleString()}円/㎡`+(g.k!==1?` × グレード${g.k}`:'')+(gj.k!==1?` × 現状${gj.k}`:''));
     if(y.kari)kari.push('用途の幅');if(g.kari)kari.push('グレード係数');if(gj.kari)kari.push('現状係数');}
-  bbs.forEach(b=>{lo+=b.low;hi+=b.high;konkyo.push(`${b.name} ${man(b.low)}〜${man(b.high)}`);if(b.kari)kari.push(b.name)});
+  bbs.forEach(b=>{lo+=b.low;hi+=b.high;konkyo.push(`${b.name} ${man(b.low)}〜${man(b.high)}`+(b.moto?'（書籍例を下限）':''));if(b.kari)kari.push(b.name)});
   const tkRows=[]; let pctLo=0,pctHi=0;
   tks.forEach(t=>{const mode=t.mode&&t.mode[y.id];
     if(!isB&&mode){tkRows.push([t.name,'あり','幅に含む'+(t.note?'（'+t.note+'）':'')])}
@@ -122,7 +122,7 @@ function calc(){
   <div class="head"><div><div class="t1">概算のご案内 <span class="stage">第1段階</span></div><div style="color:#555;font-size:11px">工事費のおおよその幅と、この先の進め方</div></div><div class="co">${M.company.name}<br>${M.company.addr}<br>${M.company.tel}</div></div>
   <table class="meta"><tr><th>宛名</th><td>${$('atena').value||'　'}</td><th>作成日</th><td>${f(d)}</td></tr><tr><th>件名</th><td>${$('kenmei').value||'　'}</td><th>有効期限</th><td>${f(y2)}（${M.yuko_days}日）</td></tr><tr><th>場所</th><td colspan="3">${$('basho').value||'　'}</td></tr></table>
   <div class="big"><div class="lab">概算工事費（税抜）</div><div class="amt">${man(lo)} 〜 ${man(hi)}</div><div class="note">中央値 ${man(mid)}／税込 ${man(lo*1.1)} 〜 ${man(hi*1.1)}。精度は ±20〜30%。この幅で進めてよいかをお決めいただくための数字で、契約金額ではありません。</div></div>
-  <div class="cols"><div><h2>1. 概算の根拠</h2><table class="kv"><tr><th>用途</th><td>${isB?'部分工事':y.name}</td></tr>${isB?'':`<tr><th>施工面積</th><td>約 ${m2}㎡（約${(m2/3.30579).toFixed(1)}坪）</td></tr><tr><th>現状</th><td>${gj.name}</td></tr><tr><th>グレード</th><td>${g.name}（${g.desc}）</td></tr><tr><th>㎡単価の幅</th><td>${y.low.toLocaleString()} 〜 ${y.high.toLocaleString()} 円/㎡（当社の同種実績より）</td></tr>`}<tr><th>計算</th><td>${konkyo.join('<br>')}</td></tr></table>
+  <div class="cols"><div><h2>1. 概算の根拠</h2><table class="kv"><tr><th>用途</th><td>${isB?'部分工事':y.name}</td></tr>${isB?'':`<tr><th>施工面積</th><td>約 ${m2}㎡（約${(m2/3.30579).toFixed(1)}坪）</td></tr><tr><th>現状</th><td>${gj.name}</td></tr><tr><th>グレード</th><td>${g.name}（${g.desc}）</td></tr><tr><th>㎡単価の幅</th><td>${y.low.toLocaleString()} 〜 ${y.high.toLocaleString()} 円/㎡（当社の同種実績より）</td></tr>`}<tr><th>計算</th><td>${konkyo.join('<br>')}</td></tr>${(()=>{const ks=[...bbs.map(b=>b.koki),(!isB&&y.koki)||''].filter(Boolean);return ks.length?`<tr><th>工期の目安</th><td>${[...new Set(ks)].join('／')}（現地調査後に確定）</td></tr>`:''})()}</table>
    <h2>2. 特有項目の有無</h2><table class="tk"><tr><th>項目</th><th>有無</th><th>扱い</th></tr>${tkRows.map(r=>`<tr><td>${r[0]}</td><td style="text-align:center">${r[1]}</td><td>${r[2]}</td></tr>`).join('')||'<tr><td colspan="3">なし</td></tr>'}</table></div>
   <div><h2>3. 含むもの</h2><ul class="two">${li(y.fukumu)}</ul><h2>4. 含まないもの（別途）</h2><ul>${li(y.fukumanai)}</ul></div></div>
   <h2>5. 幅を超える主な原因（現地調査で確かめます）</h2><ul class="two">${li(y.genin)}</ul>
