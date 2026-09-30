@@ -1,0 +1,135 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ハゼモト建設｜概算工房（店舗・テナント・リフォーム）</title>
+<style>
+:root{--b:#1b5e20;--r:#c00;--bg:#f3f7f3}
+body{margin:0;font-family:"Hiragino Sans","Yu Gothic",sans-serif;color:#222;background:var(--bg);font-size:14px}
+header{background:var(--b);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:16px;margin:0}header small{opacity:.8}
+.wrap{display:grid;grid-template-columns:420px minmax(0,1fr);gap:14px;padding:14px;max-width:1400px;margin:0 auto}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:10px}.cols{grid-template-columns:1fr}ul.two{columns:1}.big{grid-template-columns:1fr}.big .lab{grid-row:auto}}
+.card,.left{min-width:0}table{table-layout:fixed;word-break:break-all}.chips label{white-space:normal}
+.card{background:#fff;border:1px solid #d8dee6;border-radius:8px;padding:12px 14px;margin-bottom:12px}
+h2{font-size:13px;color:var(--b);margin:0 0 8px;border-left:4px solid var(--b);padding-left:6px}
+label.f{display:block;margin:6px 0}label.f span{display:block;font-size:12px;color:#555}
+input[type=text],input[type=number],select,textarea{width:100%;box-sizing:border-box;padding:6px;border:1px solid #bbb;border-radius:4px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{border:1px solid #bbb;border-radius:14px;padding:3px 9px;cursor:pointer;font-size:13px;background:#fafafa}
+.chips input{margin-right:4px}.bcat{margin:4px 0}.bcat>b{font-size:12px;color:var(--b)}.bcat .chips{margin-top:2px}.chips label.on{background:#e3ecf7;border-color:var(--b)}
+.kari{font-size:10px;background:#fff2cc;color:#7f6000;border:1px solid #e0c060;border-radius:3px;padding:0 4px;margin-left:4px}
+.btns{display:flex;gap:8px;margin-top:8px}button{padding:8px 14px;border:0;border-radius:6px;background:var(--b);color:#fff;font-size:14px;cursor:pointer}button.sec{background:#666}
+.big{border:2px solid var(--r);background:#fff7f7;padding:8px 12px;margin:6px 0;display:grid;grid-template-columns:120px 1fr;column-gap:10px;align-items:center}
+.big .lab{font-weight:700;color:var(--r);grid-row:1/3}.big .amt{font-size:26px;font-weight:800;color:var(--r)}.big .note{font-size:11px;color:#555}
+table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #c5cdd6;padding:3px 6px;vertical-align:top}th{background:#eef2f7;text-align:left;white-space:nowrap}
+ul{margin:0;padding-left:16px}ul.two{columns:2}li{margin-bottom:2px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--b);padding-bottom:4px;margin-bottom:6px}
+.t1{font-size:19px;font-weight:700;color:var(--b)}.stage{font-size:11px;background:var(--b);color:#fff;padding:1px 7px;border-radius:9px;margin-left:6px;vertical-align:middle}
+.co{text-align:right;font-size:11px;color:#444}.foot{margin-top:8px;border-top:1px solid #999;padding-top:4px;font-size:10px;color:#666}
+.meta th{width:56px}.step td.n{text-align:center;font-weight:700;color:var(--b)}
+.warn{background:#fff2cc;border:1px solid #e0c060;padding:6px 8px;font-size:12px;border-radius:4px;margin-bottom:8px}
+@media print{:root{--b:#1f4e78}body{background:#fff}header,.left,.noprint{display:none}.wrap{display:block;padding:0}.card{border:0;padding:0}#sheet{font-size:9.6px}#sheet .big .amt{font-size:22px}#sheet table{font-size:9px}@page{size:A4;margin:12mm 13mm}}
+</style></head><body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<div id="loginOverlay" style="position:fixed;inset:0;background:#1b5e20;display:none;align-items:center;justify-content:center;z-index:1000">
+  <div style="background:#fff;border-radius:12px;padding:28px;width:340px;max-width:90%">
+    <div style="font-size:16px;font-weight:700;color:#1b5e20;margin-bottom:4px">概算工房（店舗・テナント・リフォーム）</div>
+    <div style="font-size:12px;color:#666;margin-bottom:14px">歯科見積アプリと同じアカウントでログインしてください。</div>
+    <input id="loginEmail" type="email" placeholder="メールアドレス" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:6px;margin-bottom:8px">
+    <input id="loginPass" type="password" placeholder="パスワード" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:6px;margin-bottom:10px" onkeydown="if(event.key==='Enter')doLogin()">
+    <button onclick="doLogin()" style="width:100%;background:#1b5e20">ログイン</button>
+    <div id="loginMsg" style="font-size:12px;margin-top:8px;min-height:16px"></div>
+  </div></div>
+<script>
+const SB_URL="https://rrfeqnzxhbxntyewgeyj.supabase.co";const PUB_KEY="sb_publishable_GE3cACbThh42Ln5fBSmH-Q_VMfKD0UD";
+const sbAuth=window.supabase.createClient(SB_URL,PUB_KEY);
+async function initAuth(){var s=(await sbAuth.auth.getSession()).data.session;document.getElementById('loginOverlay').style.display=s?'none':'flex';if(s)fillTanto(s);}
+function fillTanto(s){try{var u=s.user;var nm=(u.user_metadata&&u.user_metadata.name)||((u.email||'').split('@')[0]);var el=document.getElementById('tanto');if(el&&!el.value)el.value=nm;}catch(e){}}
+async function doLogin(){var msg=document.getElementById('loginMsg');msg.textContent='認証中…';msg.style.color='#555';
+  var {data,error}=await sbAuth.auth.signInWithPassword({email:document.getElementById('loginEmail').value.trim(),password:document.getElementById('loginPass').value});
+  if(error){msg.style.color='#c00';msg.textContent='ログイン失敗：'+error.message;return;}
+  msg.textContent='';document.getElementById('loginOverlay').style.display='none';fillTanto(data.session);}
+async function doLogout(){await sbAuth.auth.signOut();location.reload();}
+initAuth();
+</script>
+<header><h1>概算工房 <small>店舗・テナント・リフォームの第1段階（概算±20〜30%）</small></h1><div style="font-size:12px"><span id="mver"></span>　<a href="index.html" style="color:#fff">→ 歯科見積アプリ（青）</a>　<a href="#" onclick="doLogout();return false" style="color:#fff">ログアウト</a></div></header>
+<div class="wrap">
+<div class="left">
+ <div class="card"><h2>お客様・物件</h2>
+  <label class="f"><span>宛名</span><input type="text" id="atena" placeholder="○○歯科 ○○様"></label>
+  <label class="f"><span>件名</span><input type="text" id="kenmei" placeholder="○○歯科 テナント全面改修工事"></label>
+  <label class="f"><span>場所</span><input type="text" id="basho" placeholder="北九州市小倉北区○○ ○○ビル1F"></label>
+  <label class="f"><span>担当</span><input type="text" id="tanto" placeholder="中村"></label>
+ </div>
+ <div class="card"><h2>A. 用途</h2><select id="yoto"></select><div id="yotoinfo" style="font-size:12px;color:#555;margin-top:4px"></div>
+  <div style="margin-top:8px;font-size:12px"><label><input type="checkbox" id="isBubun"> 部分工事だけ（面積で割らない）</label></div>
+  <div id="bubunBox" style="display:none;margin-top:6px"></div>
+ </div>
+ <div class="card"><h2>B. 大きさ・現状</h2>
+  <label class="f"><span>施工面積 ㎡（坪で入れるなら右）</span><div style="display:flex;gap:6px"><input type="number" id="m2" placeholder="80" step="0.1"><input type="number" id="tsubo" placeholder="坪" step="0.1" style="width:100px"></div></label>
+  <label class="f"><span>現状</span><select id="genjo"></select></label>
+ </div>
+ <div class="card"><h2>C. グレード</h2><div class="chips" id="grade"></div></div>
+ <div class="card"><h2>D. 特有項目（あるものに✓）</h2><div class="chips" id="tokuyu"></div></div>
+ <div class="card"><h2>E. 時期・予算・写真</h2>
+  <label class="f"><span>希望時期</span><input type="text" id="jiki" placeholder="2027年4月 開業"></label>
+  <label class="f"><span>予算の上限（お客様のイメージ）</span><input type="text" id="yosan" placeholder="〜3,000万"></label>
+  <label class="f"><span>特に気になること</span><textarea id="memo" rows="2"></textarea></label>
+  <div class="btns"><button onclick="calc()">概算を出す</button><button class="sec" onclick="window.print()">印刷／PDF</button><button class="sec" onclick="fillSample()">例を入れる</button></div>
+ </div>
+</div>
+<div><div class="card" id="sheet"><div class="warn noprint">左の項目を入れて「概算を出す」を押してください。黄色の「仮」は実績の面積待ちの幅です。</div></div></div>
+</div>
+<script src="gaisan-master.js"></script>
+<script>
+const M=window.GAISAN_MASTER; document.getElementById('mver').textContent='マスタ '+M.version;
+const $=id=>document.getElementById(id); const man=v=>(v/10000).toLocaleString('ja-JP',{maximumFractionDigits:0})+'万円';
+const K=(o)=>o.kari?'<span class="kari">仮</span>':'';
+function init(){
+  $('yoto').innerHTML=M.yoto.map(y=>`<option value="${y.id}">${y.name}${y.kari?'（仮）':''}</option>`).join('');
+  $('genjo').innerHTML=M.genjo.map(g=>`<option value="${g.id}">${g.name}${g.k!==1?'（×'+g.k+'）':''}</option>`).join('');
+  $('grade').innerHTML=M.grades.map((g,i)=>`<label class="${g.id==='std'?'on':''}"><input type="radio" name="grade" value="${g.id}" ${g.id==='std'?'checked':''}>${g.name}<small>：${g.desc}（×${g.k}）</small>${K(g)}</label>`).join('');
+  $('tokuyu').innerHTML=M.tokuyu.map(t=>`<label><input type="checkbox" name="tk" value="${t.id}">${t.name}${K(t)}</label>`).join('');
+  {const cats=[...new Set(M.bubun.map(b=>b.cat))];$('bubunBox').innerHTML=cats.map(c=>`<div class="bcat"><b>${c}</b><div class="chips">${M.bubun.filter(b=>b.cat===c).map(b=>`<label><input type="checkbox" name="bb" value="${b.id}">${b.name} <small>${man(b.low)}〜${man(b.high)}/${b.unit}</small>${K(b)}</label>`).join('')}</div></div>`).join('');}
+  document.querySelectorAll('.chips,#bubunBox').forEach(c=>c.addEventListener('change',e=>{c.querySelectorAll('label').forEach(l=>{const i=l.querySelector('input');l.classList.toggle('on',i.checked)})}));
+  $('yoto').onchange=showYoto; showYoto();
+  $('isBubun').onchange=()=>{const on=$('isBubun').checked;$('bubunBox').style.display=on?'block':'none';if(!on)document.querySelectorAll('input[name=bb]').forEach(i=>{i.checked=false;i.closest('label').classList.remove('on')})};
+  if(location.search.includes('sample=1'))fillSample();
+  $('tsubo').oninput=()=>{if($('tsubo').value)$('m2').value=(+$('tsubo').value*3.30579).toFixed(1)};
+}
+function showYoto(){const y=M.yoto.find(x=>x.id===$('yoto').value);$('yotoinfo').innerHTML=`㎡単価の幅 ${y.low.toLocaleString()}〜${y.high.toLocaleString()}円/㎡（税抜・実績${y.n}件）${K(y)}<br><small>根拠：${y.konkyo}</small>`}
+function fillSample(){$('atena').value='○○歯科 ○○様';$('kenmei').value='○○歯科 テナント全面改修工事';$('basho').value='北九州市小倉北区○○ ○○ビル1F';$('tanto').value='中村';$('yoto').value='shika';showYoto();$('m2').value=80;$('genjo').value='inuki';['mizu','denki','kucho','kanban','xsen'].forEach(id=>{const i=document.querySelector(`input[name=tk][value=${id}]`);i.checked=true;i.closest('label').classList.add('on')});$('jiki').value='2027年4月 開業';$('yosan').value='〜3,000万';calc()}
+function calc(){
+  const y=M.yoto.find(x=>x.id===$('yoto').value); const g=M.grades.find(x=>x.id===document.querySelector('input[name=grade]:checked').value); const gj=M.genjo.find(x=>x.id===$('genjo').value);
+  const m2=+$('m2').value||0; const isB=$('isBubun').checked; const tks=[...document.querySelectorAll('input[name=tk]:checked')].map(i=>M.tokuyu.find(t=>t.id===i.value));
+  const bbs=[...document.querySelectorAll('input[name=bb]:checked')].map(i=>M.bubun.find(b=>b.id===i.value));
+  let lo=0,hi=0,konkyo=[],kari=[];
+  if(!isB){ if(!m2){alert('施工面積を入れてください');return}
+    lo=y.low*m2*g.k*gj.k; hi=y.high*m2*g.k*gj.k; konkyo.push(`${m2}㎡ × ${y.low.toLocaleString()}〜${y.high.toLocaleString()}円/㎡`+(g.k!==1?` × グレード${g.k}`:'')+(gj.k!==1?` × 現状${gj.k}`:''));
+    if(y.kari)kari.push('用途の幅');if(g.kari)kari.push('グレード係数');if(gj.kari)kari.push('現状係数');}
+  bbs.forEach(b=>{lo+=b.low;hi+=b.high;konkyo.push(`${b.name} ${man(b.low)}〜${man(b.high)}`);if(b.kari)kari.push(b.name)});
+  const tkRows=[]; let pctLo=0,pctHi=0;
+  tks.forEach(t=>{const mode=t.mode&&t.mode[y.id];
+    if(!isB&&mode){tkRows.push([t.name,'あり','幅に含む'+(t.note?'（'+t.note+'）':'')])}
+    else if(t.add){lo+=t.add.low;hi+=t.add.high;tkRows.push([t.name,'あり',`加算 ${man(t.add.low)}〜${man(t.add.high)}${t.add.unit?'/'+t.add.unit:''}`+(t.note?'（'+t.note+'）':'')]);if(t.kari)kari.push(t.name)}
+    else if(t.pct){pctLo+=t.pct.low;pctHi+=t.pct.high;tkRows.push([t.name,'あり',`+${t.pct.low}〜${t.pct.high}%`]);if(t.kari)kari.push(t.name)}
+    else if(t.betsu){tkRows.push([t.name,'あり',t.betsu])} else tkRows.push([t.name,'あり','別途']);});
+  M.tokuyu.filter(t=>!tks.includes(t)&&t.mode&&t.mode[y.id]&&!isB).slice(0,3).forEach(t=>tkRows.push([t.name,'なし','—']));
+  if(pctLo){lo*=1+pctLo/100;hi*=1+pctHi/100;konkyo.push(`加算 +${pctLo}〜${pctHi}%`)}
+  lo=Math.round(lo/10000)*10000;hi=Math.round(hi/10000)*10000; const mid=(lo+hi)/2;
+  const d=new Date(),y2=new Date(d.getTime()+M.yuko_days*864e5); const f=x=>`${x.getFullYear()}年${x.getMonth()+1}月${x.getDate()}日`;
+  const li=xs=>xs.map(x=>`<li>${x}</li>`).join('');
+  $('sheet').innerHTML=`
+  ${kari.length?`<div class="warn noprint">仮の幅を使っています：${[...new Set(kari)].join('・')}。実績の面積が入ったら差し替えてください。</div>`:''}
+  <div class="head"><div><div class="t1">概算のご案内 <span class="stage">第1段階</span></div><div style="color:#555;font-size:11px">工事費のおおよその幅と、この先の進め方</div></div><div class="co">${M.company.name}<br>${M.company.addr}<br>${M.company.tel}</div></div>
+  <table class="meta"><tr><th>宛名</th><td>${$('atena').value||'　'}</td><th>作成日</th><td>${f(d)}</td></tr><tr><th>件名</th><td>${$('kenmei').value||'　'}</td><th>有効期限</th><td>${f(y2)}（${M.yuko_days}日）</td></tr><tr><th>場所</th><td colspan="3">${$('basho').value||'　'}</td></tr></table>
+  <div class="big"><div class="lab">概算工事費（税抜）</div><div class="amt">${man(lo)} 〜 ${man(hi)}</div><div class="note">中央値 ${man(mid)}／税込 ${man(lo*1.1)} 〜 ${man(hi*1.1)}。精度は ±20〜30%。この幅で進めてよいかをお決めいただくための数字で、契約金額ではありません。</div></div>
+  <div class="cols"><div><h2>1. 概算の根拠</h2><table class="kv"><tr><th>用途</th><td>${isB?'部分工事':y.name}</td></tr>${isB?'':`<tr><th>施工面積</th><td>約 ${m2}㎡（約${(m2/3.30579).toFixed(1)}坪）</td></tr><tr><th>現状</th><td>${gj.name}</td></tr><tr><th>グレード</th><td>${g.name}（${g.desc}）</td></tr><tr><th>㎡単価の幅</th><td>${y.low.toLocaleString()} 〜 ${y.high.toLocaleString()} 円/㎡（当社の同種実績より）</td></tr>`}<tr><th>計算</th><td>${konkyo.join('<br>')}</td></tr></table>
+   <h2>2. 特有項目の有無</h2><table class="tk"><tr><th>項目</th><th>有無</th><th>扱い</th></tr>${tkRows.map(r=>`<tr><td>${r[0]}</td><td style="text-align:center">${r[1]}</td><td>${r[2]}</td></tr>`).join('')||'<tr><td colspan="3">なし</td></tr>'}</table></div>
+  <div><h2>3. 含むもの</h2><ul class="two">${li(y.fukumu)}</ul><h2>4. 含まないもの（別途）</h2><ul>${li(y.fukumanai)}</ul></div></div>
+  <h2>5. 幅を超える主な原因（現地調査で確かめます）</h2><ul class="two">${li(y.genin)}</ul>
+  <h2>6. この先の進め方</h2><table class="step"><tr><th></th><th>やること</th><th>期間の目安</th><th>精度</th><th>お客様に決めていただくこと</th></tr>${M.steps.map(s=>`<tr><td class="n">${s.no}</td><td>${s.no==='今'?'<b>'+s.name+'</b>':s.name}</td><td>${s.kikan}</td><td>${s.seido}</td><td>${s.no==='今'?'<b>この幅で進めるか</b>／希望の時期／予算の上限':s.kimeru}</td></tr>`).join('')}</table>
+  ${$('jiki').value||$('yosan').value?`<table class="kv" style="margin-top:6px"><tr><th>ご希望</th><td>時期：${$('jiki').value||'—'}　／　予算の上限：${$('yosan').value||'—'}${$('memo').value?'　／　'+$('memo').value:''}</td></tr></table>`:''}
+  <div class="foot">本書は当社の同種工事の実績から機械的に算出した概算です。仕様・数量は②③で確定します。現地調査は無料です。｜担当：${$('tanto').value||'○○'}　｜　${M.company.name}</div>`;
+  window.__last={lo,hi,mid,yoto:y.id,m2,grade:g.id,genjo:gj.id,tokuyu:tks.map(t=>t.id),bubun:bbs.map(b=>b.id),kari};
+}
+init();
+</script></body></html>
