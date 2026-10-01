@@ -1,0 +1,190 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ハゼモト建設｜見積チェック工房（図面×見積）</title>
+<style>
+:root{--b:#4a2c82;--r:#c00;--bg:#f6f4fa;--line:#d8d3e6}
+body{margin:0;font-family:"Hiragino Sans","Yu Gothic",sans-serif;color:#222;background:var(--bg);font-size:14px}
+header{background:var(--b);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0}header small{opacity:.85}header a{color:#fff}
+.wrap{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+@media(max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr);padding:10px}}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px;min-width:0}
+h2{font-size:13px;color:var(--b);margin:0 0 8px;border-left:4px solid var(--b);padding-left:6px}
+input[type=text],input[type=number],select,textarea{box-sizing:border-box;padding:5px;border:1px solid #bbb;border-radius:4px;font-size:13px;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #cfc9de;padding:3px 5px;vertical-align:top}th{background:#efeaf7;text-align:left}
+.rooms{overflow-x:auto}.rooms table{min-width:860px}.rooms input[type=number]{width:62px}.rooms input[type=text]{width:110px}.rooms td{white-space:nowrap}
+button{padding:7px 12px;border:0;border-radius:6px;background:var(--b);color:#fff;font-size:13px;cursor:pointer}button.sec{background:#666}button.mini{padding:2px 7px;font-size:12px}
+.note{font-size:12px;color:#555}.safe{background:#e8f5e9;border:1px solid #9ccc9c;padding:6px 8px;border-radius:4px;font-size:12px;margin-bottom:8px}
+.lv{display:inline-block;font-size:11px;padding:0 6px;border-radius:9px;color:#fff;margin-right:5px}.lv.n{background:#c00}.lv.k{background:#e08a00}.lv.o{background:#2e7d32}
+.f{border-left:4px solid #ccc;padding:4px 8px;margin:5px 0;background:#fafafa}.f.n{border-color:#c00;background:#fff5f5}.f.k{border-color:#e08a00;background:#fff9ed}.f.o{border-color:#2e7d32}
+.f b{font-size:13px}.f div{font-size:12px;color:#444;margin-top:2px}
+.num{text-align:right;white-space:nowrap}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0}
+pre{white-space:pre-wrap;background:#f7f7f7;border:1px solid #ddd;padding:8px;font-size:12px;font-family:inherit;margin:0}
+@media print{header,.left,.noprint{display:none}.wrap{display:block;padding:0}.card{border:0;padding:0}body{background:#fff;font-size:11px}@page{size:A4;margin:12mm}}
+</style></head><body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<div id="loginOverlay" style="position:fixed;inset:0;background:#4a2c82;display:none;align-items:center;justify-content:center;z-index:1000">
+  <div style="background:#fff;border-radius:12px;padding:28px;width:340px;max-width:90%">
+    <div style="font-size:16px;font-weight:700;color:#4a2c82;margin-bottom:4px">見積チェック工房（図面×見積）</div>
+    <div style="font-size:12px;color:#666;margin-bottom:14px">歯科見積アプリと同じアカウントでログインしてください。</div>
+    <input id="loginEmail" type="email" placeholder="メールアドレス" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:6px;margin-bottom:8px">
+    <input id="loginPass" type="password" placeholder="パスワード" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:6px;margin-bottom:10px" onkeydown="if(event.key==='Enter')doLogin()">
+    <button onclick="doLogin()" style="width:100%;background:#4a2c82">ログイン</button>
+    <div id="loginMsg" style="font-size:12px;margin-top:8px;min-height:16px"></div>
+  </div></div>
+<script>
+const SB_URL="https://rrfeqnzxhbxntyewgeyj.supabase.co";const PUB_KEY="sb_publishable_GE3cACbThh42Ln5fBSmH-Q_VMfKD0UD";
+const sbAuth=window.supabase.createClient(SB_URL,PUB_KEY);
+async function initAuth(){var s=(await sbAuth.auth.getSession()).data.session;document.getElementById('loginOverlay').style.display=s?'none':'flex';if(s)fillTanto(s);}
+function fillTanto(s){try{var u=s.user;var nm=(u.user_metadata&&u.user_metadata.name)||((u.email||'').split('@')[0]);var el=document.getElementById('tanto');if(el&&!el.value)el.value=nm;}catch(e){}}
+async function doLogin(){var msg=document.getElementById('loginMsg');msg.textContent='認証中…';msg.style.color='#555';
+  var {data,error}=await sbAuth.auth.signInWithPassword({email:document.getElementById('loginEmail').value.trim(),password:document.getElementById('loginPass').value});
+  if(error){msg.style.color='#c00';msg.textContent='ログイン失敗：'+error.message;return;}
+  msg.textContent='';document.getElementById('loginOverlay').style.display='none';fillTanto(data.session);}
+async function doLogout(){await sbAuth.auth.signOut();location.reload();}
+initAuth();
+</script>
+<header><h1>見積チェック工房 <small>図面の数量 × 見積書の過不足・漏れ・重複</small></h1><div style="font-size:12px"><span id="ver"></span>　<a href="index.html" style="color:#fff">→ 歯科見積（青）</a>　<a href="gaisan.html" style="color:#fff">→ 概算工房（緑）</a>　<a href="#" onclick="doLogout();return false" style="color:#fff">ログアウト</a></div></header>
+<div class="wrap">
+<div class="left">
+ <div class="card"><h2>① 見積書（PDF）</h2>
+  <div class="safe">PDFはこの画面の中だけで読みます。<b>どこにも送りません。</b>原価・粗利の列は読み捨て、画面にも出しません。</div>
+  <input type="file" id="fMitsu" accept="application/pdf"><div id="mitsuInfo" class="note" style="margin-top:6px">どっと原価の「見積原価明細書」「御見積書（内訳明細）」に対応。スキャン（画像）のPDFは読めません。</div>
+ </div>
+ <div class="card"><h2>② 部屋の表（図面から寸法を入れる）</h2>
+  <div class="note">幅×奥行を入れると面積と周長が入ります。L字の部屋は面積と周長を直接入れてください（芯々の寸法で結構です）。</div>
+  <div class="rooms"><table id="tRooms"><thead><tr><th>室名</th><th>幅m</th><th>奥行m</th><th>面積㎡</th><th>周長m</th><th>天井高m</th><th>床</th><th>壁ｸﾛｽ</th><th>天井ｸﾛｽ</th><th>巾木</th><th>ドア数</th><th>窓等㎡</th><th>ｸﾛｽ無し壁㎡</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="row"><button class="sec mini" onclick="addRoom()">＋ 室を足す</button><button class="sec mini" onclick="sample()">例を入れる（60㎡の店舗）</button><span id="roomSum" class="note"></span></div>
+ </div>
+ <div class="card"><h2>③ 条件</h2>
+  <div class="row"><label><input type="checkbox" id="cTenjo" checked> 天井の下地とボードを<b>今回の見積で</b>施工する（二重天井・新設天井）</label></div>
+  <div class="row">新設する間仕切り壁（耐火ボードを貼らない壁）　長さ <input type="number" id="mjL" step="0.1" style="width:70px"> m × 高さ <input type="number" id="mjH" step="0.1" value="2.4" style="width:60px"> m</div>
+  <div class="row">ロス率：クロス <input type="number" id="lsC" value="8" style="width:50px">%　床 <input type="number" id="lsY" value="3" style="width:50px">%　巾木 <input type="number" id="lsH" value="10" style="width:50px">%　内法換算 <input type="number" id="lsN" value="4" style="width:50px">% 減</div>
+ </div>
+ <div class="card"><h2>④ すでに出している見積（重複を見る・任意）</h2>
+  <input type="file" id="fPrev" accept="application/pdf"><div class="note" style="margin:4px 0">スキャンで読めないときは、項目を1行に1つ書いてください（例：壁：VTB21mm 2×8）。</div>
+  <textarea id="prev" rows="3" style="width:100%" placeholder="ボード貼施工手間&#10;壁：VTB21mm 2×8&#10;天井：VTB21mm 2×6"></textarea>
+ </div>
+ <div class="card"><div class="row"><label>担当者 <input type="text" id="tanto" placeholder="○○" style="width:110px"></label><button onclick="run()">チェックする</button><button class="sec" onclick="window.print()">印刷／PDF</button></div></div>
+</div>
+<div><div class="card" id="out"><div class="note">見積PDFを入れ、部屋の表を埋めて「チェックする」を押してください。</div></div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>
+const VER='0.1 (2026-10-01)';document.getElementById('ver').textContent='ルール '+VER;
+const $=id=>document.getElementById(id);const N=s=>String(s||'').normalize('NFKC');const yen=v=>Math.round(v).toLocaleString('ja-JP');
+const CMAP='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc=CMAP+'build/pdf.worker.min.js';
+let EST=null,PREVITEMS=[];
+// ---------- PDF → 行 ----------
+async function pdfRows(buf){const pdf=await pdfjsLib.getDocument({data:buf,cMapUrl:CMAP+'cmaps/',cMapPacked:true}).promise;const bands=[];let chars=0;
+ for(let p=1;p<=pdf.numPages;p++){const tc=await(await pdf.getPage(p)).getTextContent();const its=tc.items.filter(i=>i.str.trim()).map(i=>({x:i.transform[4],y:i.transform[5],w:i.width,s:i.str}));chars+=its.length;
+  // 1文字ずつ置かれたPDFに対応：同じ行で隣り合う文字をつないで語にする
+  its.sort((a,b)=>b.y-a.y||a.x-b.x);const toks=[];let t=null;
+  for(const it of its){if(t&&Math.abs(it.y-t.y)<1.5&&it.x-(t.x+t.w)<2.5&&it.x>=t.x){t.s+=it.s;t.w=it.x+it.w-t.x}else{t={x:it.x,y:it.y,w:it.w,s:it.s};toks.push(t)}}
+  // 行の帯：縦の間が8pt以内は同じ明細（どっと原価は1明細が3段）
+  let cur=null,py=null;for(const k of toks){if(py===null||py-k.y>8){cur=[];bands.push(cur)}cur.push(k);py=k.y}}
+ return {rows:bands,chars,pages:pdf.numPages}}
+const UNITS=new Set(['式','m2','㎡','m','個','枚','本','台','箇所','か所','ヶ所','カ所','個所','set','セット','面','組','人','人工','日','坪','回','缶','巻','袋','箱','kg','t','m3','㎥','脚','基','灯','窓','段','ケース','時間','一式','ヶ月','月','棟','戸','室','社','件','点','丁','束','缶','L','l','ヶ','ケ','箇','セッ','ヵ所','ケ所','対','双','畳','帖','尺','間','車','往復','工','名']);
+const isNum=s=>/^-?[\d,]+(\.\d+)?$/.test(s);const toNum=s=>parseFloat(s.replace(/,/g,''));
+function parseEst(rows){const cats=[],byName={};let cur=null,total=null,kenmei='',last=null,misc=false,top=null;
+ for(const r of rows){const toks=r.map(t=>({x:t.x,y:t.y,s:N(t.s).trim()})).filter(t=>t.s);if(!toks.length)continue;
+  const line=toks.slice().sort((a,b)=>b.y-a.y||a.x-b.x).map(t=>t.s).join(' ');
+  const km=line.match(/(?:工事件名|件名)\s*[:：]?\s*(.+?)(?:\s+(?:名称|見積|数量|御見積金額|\d{4}年).*)?$/);if(km&&!kenmei){kenmei=km[1].replace(/^\d{6}-\d{2}\s*/,'').trim()}
+  if(/名称|Page\.|見積原価明細書|御\s*見\s*積\s*書|内\s*訳\s*(明\s*細\s*)?書/.test(line))continue;
+  let ts=toks.filter(t=>!/%$/.test(t.s));if(!ts.length)continue;
+  const isCat=ts.some(t=>t.s==='1式');let unitTok=ts.find(t=>UNITS.has(t.s)||UNITS.has(t.s.toLowerCase()));
+  if(!unitTok&&!isCat){const nx=ts.filter(t=>isNum(t.s)).map(t=>t.x);if(nx.length>=2)unitTok=ts.find(t=>!isNum(t.s)&&t.s.length<=3&&t.x>Math.min(...nx)&&t.x<Math.max(...nx))}
+  let txt=ts.filter(t=>!isNum(t.s)&&t.s!=='1式'&&t!==unitTok).sort((a,b)=>a.x-b.x);
+  if(txt.length>1&&/^[A-Z]{1,2}$/.test(txt[0].s))txt=txt.slice(1);                       // 大項目の記号
+  const nameX=txt.length?txt[0].x:0;const numsT=ts.filter(t=>isNum(t.s)&&t.x>nameX).sort((a,b)=>a.x-b.x);  // 行番号（名称より左の数字）は捨てる
+  const firstNumX=numsT.length?numsT[0].x:1e9;const left=txt.filter(t=>t.x<firstNumX);const topY=left.length?Math.max(...left.map(t=>t.y)):0;
+  const name=left.filter(t=>Math.abs(t.y-topY)<1.5).map(t=>t.s).join(' ').trim();const note=txt.filter(t=>!(t.x<firstNumX&&Math.abs(t.y-topY)<1.5)).map(t=>t.s).join(' ').trim();
+  const nums=numsT.map(t=>toNum(t.s));
+  if(/総\s*合\s*計|^\s*合\s*計/.test(line.replace(/[《》【】]/g,' ').trim())&&nums.length){total=nums[0];continue}
+  if(/小\s*計/.test(name)){cur=null;last=null;misc=true;continue}
+  if(/消費税|税抜金額|御見積金額/.test(name))continue;
+  if(isCat&&name){const ko=/^[a-z]\s/.test(name);const nm=ko&&top?top.name+'／'+name.replace(/^[a-z]\s+/,''):name;cur=byName[nm]||(byName[nm]={name:nm,amount:nums[0]||0,items:[],parent:ko&&top?top.name:null});if(!cats.includes(cur))cats.push(cur);if(nums.length)cur.amount=nums[0];if(!ko)top=cur;last=null;misc=false;continue}
+  if(misc&&!unitTok&&name&&nums.length===1){unitTok={s:'式'};nums.unshift(1)}
+  if(unitTok&&nums.length&&name){let qty=nums[0],price=null,amount;
+   if(nums.length>=3&&Math.abs(nums[0]*nums[1]-nums[2])<=Math.max(0.6,Math.abs(nums[2])*0.002)){price=nums[1];amount=nums[2]}else{amount=nums.length>=2?nums[1]:nums[0];if(nums.length<2)qty=1}
+   if(!cur){cur=byName['諸経費・その他']||(byName['諸経費・その他']={name:'諸経費・その他',amount:0,items:[],misc:true});if(!cats.includes(cur))cats.push(cur)}
+   if(cur.misc&&cur.items.some(i=>i.name===name&&i.amount===amount))continue;   // 表紙の内訳と明細で2回出る諸経費
+   last={name,unit:unitTok.s.toLowerCase().replace('m2','㎡').replace('m3','㎥').replace('一式','式'),qty,price,amount,note:note.replace(/\s*ハゼモト建設.*$/,'').replace(/\s*件名\s*:.*$/,'').trim(),cat:cur.name};cur.items.push(last);continue}
+  if(!nums.length&&name&&last){last.note=(last.note+' '+name).trim()}
+ }
+ const items=cats.flatMap(c=>c.items);return {cats,items,total,kenmei}}
+async function loadBuf(buf,kind){const r=await pdfRows(buf);if(r.chars<20)return {scan:true};const e=parseEst(r.rows);e.pages=r.pages;return e}
+async function onMitsu(buf){const info=$('mitsuInfo');try{const e=await loadBuf(buf);if(e.scan||!e.items.length){EST=null;info.innerHTML='<b style="color:#c00">文字が読めないPDFです（スキャン画像）。</b>どっと原価から出したPDFを入れてください。';return}
+  EST=e;info.innerHTML=`<b>${e.kenmei||'（件名なし）'}</b>　${e.pages}ページ／大項目 ${e.cats.length}・明細 ${e.items.length}行／合計 <b>${e.total!=null?yen(e.total)+'円（税抜）':'読めず'}</b>`}catch(err){info.textContent='読み取りに失敗しました：'+err.message}}
+$('fMitsu').onchange=async e=>{const f=e.target.files[0];if(f)await onMitsu(await f.arrayBuffer())};
+$('fPrev').onchange=async e=>{const f=e.target.files[0];if(!f)return;const p=await loadBuf(await f.arrayBuffer());if(p.scan||!p.items||!p.items.length){$('prev').placeholder='スキャンで読めませんでした。項目を1行に1つ書いてください。';return}$('prev').value=p.items.map(i=>i.name).join('\n')};
+async function loadUrl(u){await onMitsu(await(await fetch(u)).arrayBuffer());return EST&&{k:EST.kenmei,n:EST.items.length,t:EST.total,c:EST.cats.map(c=>c.name+':'+c.amount)}}
+// ---------- 部屋の表 ----------
+const YUKA=['長尺・CF','フローリング','タイル','カーペット','その他','なし'];
+function addRoom(d){d=d||{};const tr=document.createElement('tr');const sel=(k,v)=>`<select data-k="${k}">${['○','×'].map(o=>`<option${(v===false?'×':'○')===o?' selected':''}>${o}</option>`).join('')}</select>`;
+ tr.innerHTML=`<td><input type="text" data-k="name" value="${d.name||''}"></td><td><input type="number" step="0.001" data-k="w" value="${d.w||''}"></td><td><input type="number" step="0.001" data-k="d" value="${d.d||''}"></td><td><input type="number" step="0.01" data-k="area" value="${d.area||''}"></td><td><input type="number" step="0.01" data-k="peri" value="${d.peri||''}"></td><td><input type="number" step="0.05" data-k="ch" value="${d.ch||2.4}"></td><td><select data-k="yuka">${YUKA.map(y=>`<option${(d.yuka||YUKA[0])===y?' selected':''}>${y}</option>`).join('')}</select></td><td>${sel('kabe',d.kabe)}</td><td>${sel('tenjo',d.tenjo)}</td><td>${sel('habaki',d.habaki)}</td><td><input type="number" data-k="door" value="${d.door||0}" style="width:44px"></td><td><input type="number" step="0.1" data-k="mado" value="${d.mado||0}"></td><td><input type="number" step="0.1" data-k="nashi" value="${d.nashi||0}"></td><td><button class="sec mini" onclick="this.closest('tr').remove();sumRooms()">×</button></td>`;
+ tr.addEventListener('input',e=>{const k=e.target.dataset.k;if(k==='w'||k==='d'){const w=+tr.querySelector('[data-k=w]').value,dd=+tr.querySelector('[data-k=d]').value;if(w&&dd){tr.querySelector('[data-k=area]').value=(w*dd).toFixed(2);tr.querySelector('[data-k=peri]').value=(2*(w+dd)).toFixed(2)}}sumRooms()});
+ $('tRooms').tBodies[0].appendChild(tr);sumRooms()}
+function rooms(){return [...$('tRooms').tBodies[0].rows].map(tr=>{const o={};tr.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;o[k]=el.tagName==='SELECT'&&k!=='yuka'?el.value==='○':(el.type==='number'?+el.value||0:el.value)});return o}).filter(r=>r.area>0)}
+function geo(){const R=rooms(),nai=1-(+$('lsN').value||0)/100;const g={n:R.length,yuka:0,tenjo:0,kabe:0,habaki:0,all:0};
+ R.forEach(r=>{g.all+=r.area;if(r.yuka!=='なし')g.yuka+=r.area;if(r.tenjo)g.tenjo+=r.area;if(r.kabe)g.kabe+=Math.max(0,r.peri*r.ch-r.door*1.6-r.mado-r.nashi);if(r.habaki)g.habaki+=Math.max(0,r.peri-r.door*0.8)});
+ g.cross=(g.kabe+g.tenjo)*nai*(1+(+$('lsC').value||0)/100);g.crossKabe=g.kabe*nai*(1+(+$('lsC').value||0)/100);g.yukaL=g.yuka*(1+(+$('lsY').value||0)/100);g.habakiL=g.habaki*(1+(+$('lsH').value||0)/100);return g}
+function sumRooms(){const g=geo();$('roomSum').textContent=g.n?`床 ${g.yuka.toFixed(1)}㎡／天井 ${g.tenjo.toFixed(1)}㎡／壁 ${g.kabe.toFixed(1)}㎡／巾木 ${g.habaki.toFixed(1)}m`:'';try{localStorage.setItem('chk_rooms',JSON.stringify(rooms()))}catch(e){}}
+function sample(){$('tRooms').tBodies[0].innerHTML='';[{name:'客席（L字）',area:40.06,peri:29.58,ch:2.3,door:3,mado:5.7,nashi:0},{name:'洗面',area:1.45,peri:3.41,ch:2.3},{name:'トイレ1',w:1.936,d:0.91,area:1.76,peri:5.69,ch:2.3,door:1},{name:'トイレ2',w:1.936,d:0.91,area:1.76,peri:5.69,ch:2.3,door:1},{name:'厨房',w:2.5025,d:5.915,area:14.80,peri:16.84,ch:2.3,door:1,nashi:13.2},{name:'袖壁・間仕切りの両面',area:0.01,peri:7.3,ch:2.3,yuka:'なし',tenjo:false}].forEach(addRoom);$('mjL').value=9.1;$('mjH').value=2.3;sumRooms()}
+// ---------- 判定 ----------
+const RX={cross:/クロス/,yuka:/長尺|フロアタイル|フローリング|フロア|クッションフロア|CF|タイルカーペット|Pタイル|床タイル|塩ビタイル|カーペット|床.*タイル/,habaki:/巾木/,tShita:/天井.*(下地|野縁|軽鉄|LGS|軽天)|野縁|軽天/,tBoard:/天井.*(ボード|PB|石膏|VTB)/,maji:/間仕切/,
+ light:/ダウンライト|シーリング|ペンダント|ブラケット|ベースライト|スポット|ライティング|ライン照明/,lightNo:/ランプ|レール|コード|調光|電源|配線|取付|スイッチ/,
+ ac:/エアコン/,acNo:/コンセント|取付|配管|スリーブ|清掃|洗浄/,toilet:/トイレ|便器|アラウーノ|ピュアレスト|サティス/,fan:/換気扇|換気設備|換気工事|有圧扇|シロッコ|ロスナイ/,hood:/フード/,duct:/ダクト/,
+ sansou:/三相|3相|動力/,doryokuban:/動力.{0,4}盤|動力分電盤/,sanpai:/産廃|廃棄|廃材|処分/,bisou:/美装|クリーニング|清掃/,yojo:/養生/};
+const sumQ=(its,rx,unit,no)=>its.filter(i=>rx.test(i.name+' '+i.note)&&(!unit||i.unit===unit)&&(!no||!no.test(i.name))).reduce((a,i)=>a+i.qty,0);
+const pick=(its,rx,unit,no)=>its.filter(i=>rx.test(i.name+' '+i.note)&&(!unit||i.unit===unit)&&(!no||!no.test(i.name)));
+function cmp(F,label,zu,est,unit,tanka,memo){const row={label,zu,est,unit};if(zu<=0)return row;
+ if(est<=0){F.push({lv:'n',t:`${label}の行が見当たりません`,d:`図面からは約 ${zu.toFixed(1)}${unit} 必要です。${memo||''}`});row.h='なし';return row}
+ const diff=est-zu,pct=diff/zu*100;row.pct=pct;const imp=tanka?`（差 ${diff>0?'+':''}${diff.toFixed(1)}${unit} × ${yen(tanka)}円 ＝ 約${yen(Math.abs(diff*tanka))}円）`:'';
+ if(Math.abs(pct)<=10){row.h='妥当'}else if(Math.abs(pct)<=25){row.h='やや差';F.push({lv:'k',t:`${label} ${est}${unit} は図面の拾い ${zu.toFixed(1)}${unit} と ${pct>0?'+':''}${pct.toFixed(0)}% の差`,d:imp})}
+ else{row.h=pct>0?'過大':'不足';F.push({lv:'n',t:`${label} ${est}${unit} → 図面の拾いは約 ${zu.toFixed(0)}${unit}（${pct>0?'+':''}${pct.toFixed(0)}%）`,d:(pct>0?'多すぎます。入力違いではないでしょうか。':'足りません。')+imp})}
+ return row}
+function run(){if(!EST){alert('先に見積PDFを入れてください');return}const g=geo();if(!g.n){alert('部屋の表を入れてください');return}
+ const I=EST.items,F=[],T=[];const tk=rx=>{const a=pick(I,rx).find(i=>i.price);return a?a.price:null};
+ T.push(cmp(F,'床仕上げ',g.yukaL,sumQ(I,RX.yuka,'㎡'),'㎡',tk(RX.yuka)));
+ const crossEst=sumQ(I,RX.cross,'㎡');const tIn=$('cTenjo').checked;
+ T.push(cmp(F,'クロス（壁＋天井）',g.cross,crossEst,'㎡',tk(RX.cross)));
+ T.push(cmp(F,'巾木',g.habakiL,sumQ(I,RX.habaki,'m'),'m',tk(RX.habaki)));
+ if(tIn&&g.tenjo>0){const s=sumQ(I,RX.tShita),b=sumQ(I,RX.tBoard);T.push({label:'天井の下地',zu:g.tenjo,est:s,unit:'㎡',h:s>0?'あり':'なし'});T.push({label:'天井のボード',zu:g.tenjo,est:b,unit:'㎡',h:b>0?'あり':'なし'});
+  if(s<=0&&b<=0)F.push({lv:'n',t:`天井の下地とボードが入っていません（約${g.tenjo.toFixed(0)}㎡）`,d:`目安 ${yen(g.tenjo*5000)}〜${yen(g.tenjo*6900)}円（5,000〜6,900円/㎡）。`+(crossEst>g.crossKabe*1.1?'クロスには天井分が入っているのに、貼る下地がありません。':'')});
+  else if(s<=0)F.push({lv:'n',t:'天井の下地（野縁・軽天）が入っていません',d:`約${g.tenjo.toFixed(0)}㎡`});else if(b<=0)F.push({lv:'n',t:'天井のボードが入っていません',d:`約${g.tenjo.toFixed(0)}㎡`})}
+ const mjL=+$('mjL').value||0,mjH=+$('mjH').value||2.4;if(mjL>0){const a=mjL*mjH,e=sumQ(I,RX.maji,'㎡'),p=tk(RX.maji);T.push({label:'間仕切り壁',zu:a,est:e,unit:'㎡',h:e<=0?'なし':Math.abs(e-a)/a<=0.15?'壁面積で一致':Math.abs(e-a*2)/(a*2)<=0.15?'ボード面積なら一致':'要確認'});
+  if(e<=0)F.push({lv:'n',t:'間仕切り壁の行が見当たりません',d:`長さ${mjL}m×高さ${mjH}m＝壁面積 約${a.toFixed(1)}㎡`});
+  else if(Math.abs(e-a)/a>0.15)F.push({lv:Math.abs(e-a*2)/(a*2)<=0.15?'k':'n',t:`間仕切り壁 ${e}㎡ の数え方を確認`,d:`壁面積は約${a.toFixed(1)}㎡、両面のボード面積なら約${(a*2).toFixed(1)}㎡です。`+(p?`単価 ${yen(p)}円が「下地＋両面ボード込みの壁1㎡あたり」なら約${yen((e-a)*p)}円の過大です。`:'')})}
+ // 対になる項目
+ const ac=sumQ(I,RX.ac,'台',RX.acNo),acC=sumQ(pick(I,/コンセント/),RX.ac);if(ac>0&&acC<ac)F.push({lv:'k',t:`エアコン用コンセントが${acC}か所（エアコンは${ac}台）`,d:''});
+ const li=pick(I,RX.light,null,RX.lightNo).filter(i=>/個|台|灯|本/.test(i.unit)).reduce((a,i)=>a+i.qty,0),hai=sumQ(I,/電灯配線/);if(li>0&&hai>0&&Math.abs(li-hai)>2)F.push({lv:'k',t:`照明器具 ${li}台に対して電灯配線が ${hai}か所`,d:''});
+ const wc=pick(I,RX.toilet,'台');if(wc.length){const c=wc[0].cat,tori=I.some(i=>i.cat===c&&/取付/.test(i.name))||I.some(i=>/(器具|便器|衛生).{0,6}取付/.test(i.name));if(!tori)F.push({lv:'k',t:'衛生器具（便器・洗面）の取付費が見当たりません',d:`「${c}」に取付の行がありません。`});
+  if(!I.some(i=>RX.fan.test(i.name)))F.push({lv:'k',t:'換気扇が見当たりません',d:`トイレ${wc.reduce((a,i)=>a+i.qty,0)}台に対して換気扇の行がありません。店舗全体の換気も確認してください。`})}
+ if(I.some(i=>RX.hood.test(i.name))&&!I.some(i=>RX.duct.test(i.name)))F.push({lv:'k',t:'キッチンフードの排気ダクト・防火ダンパーが見当たりません',d:'フードの金額にどこまで含むか確認してください。'});
+ if(I.some(i=>RX.sansou.test(i.name+' '+i.note))&&!I.some(i=>RX.doryokuban.test(i.name)))F.push({lv:'k',t:'三相200V（動力）の配線があるのに動力盤がありません',d:'三相を使う機器があるなら動力盤と引込を追加、無いなら配線を外してください。'});
+ if(!I.some(i=>RX.sanpai.test(i.name)))F.push({lv:'k',t:'産廃処分費が見当たりません',d:''});if(!I.some(i=>RX.bisou.test(i.name)))F.push({lv:'k',t:'完了時の美装（クリーニング）が見当たりません',d:''});
+ EST.cats.filter(c=>/仮設/.test(c.name)&&c.amount===0).forEach(c=>F.push({lv:'k',t:`${c.name}が0円です`,d:'養生・清掃・運搬をどこで見ているか確認してください。'}));
+ // 重複の疑い
+ EST.cats.forEach(c=>{c.items.filter(i=>i.unit==='式'&&/(配線|配管)工事/.test(i.name)&&i.amount>=100000).forEach(i=>{const key=/配線/.test(i.name)?/配線/:/配管/;const o=c.items.filter(j=>j!==i&&key.test(j.name));if(o.length>=2)F.push({lv:'k',t:`「${i.name} 一式 ${yen(i.amount)}円」の中身を確認`,d:`同じ「${c.name}」に ${o.map(j=>j.name+(j.qty?` ${j.qty}${j.unit}`:'')).join('・')} があります。重なっていないか内訳をもらってください。`})})});
+ const seen={};I.forEach(i=>{const k=i.cat+'|'+i.name+'|'+i.price+'|'+i.note;if(seen[k]&&i.price)F.push({lv:'k',t:`同じ行が2回あります：${i.name}`,d:`「${i.cat}」${yen(i.price)}円`});seen[k]=1});
+ const KEY=['ボード','石膏','VTB','天井','間仕切','クロス','巾木','塗装','建具','配線','配管','解体','タイル','下地','長尺','フロア'];const prev=N($('prev').value).split('\n').map(s=>s.trim()).filter(Boolean);
+ if(prev.length){const hit=[];KEY.forEach(k=>{const a=prev.filter(p=>p.includes(k)),b=I.filter(i=>(i.name+i.note).includes(k));if(a.length&&b.length)hit.push(`〈${k}〉前回「${a[0]}」／今回「${b.map(i=>i.name).slice(0,3).join('」「')}」`)});
+  if(hit.length)F.push({lv:'k',t:'すでに出している見積と同じ種類の項目があります',d:hit.join('<br>')+'<br>範囲が重なっていないか（例：耐火の天井と仕上げの天井は別物）確認してください。'})}
+ // 検算
+ EST.cats.filter(c=>!c.misc).forEach(c=>{const s=c.items.reduce((a,i)=>a+i.amount,0)+EST.cats.filter(k=>k.parent===c.name).reduce((a,k)=>a+(k.amount||0),0);if(s&&c.amount&&Math.abs(s-c.amount)>1)F.push({lv:'k',t:`「${c.name}」の小計が合いません`,d:`明細の合計 ${yen(s)}円／小計 ${yen(c.amount)}円（読み取りの誤りの可能性もあります）`})});
+ const st=EST.cats.filter(c=>!c.parent).reduce((a,c)=>a+(c.misc?c.items.reduce((x,i)=>x+i.amount,0):(c.amount||0)),0);if(EST.total!=null&&Math.abs(st-EST.total)>1)F.push({lv:'k',t:'大項目の合計と総合計が合いません',d:`大項目の合計 ${yen(st)}円／総合計 ${yen(EST.total)}円`});
+ render(g,T,F)}
+function render(g,T,F){const nn=F.filter(f=>f.lv==='n'),kk=F.filter(f=>f.lv==='k');const tot=EST.total;const tanto=$('tanto').value||'○○';
+ const fh=a=>a.map(f=>`<div class="f ${f.lv}"><span class="lv ${f.lv}">${f.lv==='n'?'直す':'確認'}</span><b>${f.t}</b>${f.d?`<div>${f.d}</div>`:''}</div>`).join('');
+ const strip=s=>String(s||'').replace(/<br>/g,'\n　').replace(/<[^>]+>/g,'');
+ const msg=`${tanto}さん\nお疲れ様です。${EST.kenmei||'見積'}（税抜${tot!=null?yen(tot):'—'}円）を、図面から数量を拾って確認しました。\n提出前に、下記の修正と確認をお願いします。\n`+(nn.length?`\n■ 直してほしいこと（${nn.length}点）\n`+nn.map((f,i)=>`${i+1}. ${f.t}\n${f.d?'　'+strip(f.d)+'\n':''}`).join(''):'')+(kk.length?`\n■ 確認してほしいこと（${kk.length}点）\n`+kk.map((f,i)=>`${nn.length+i+1}. ${f.t}\n${f.d?'　'+strip(f.d)+'\n':''}`).join(''):'')+`\n■ 参考：図面から拾った数量\n・床 ${g.yuka.toFixed(1)}㎡／天井 ${g.tenjo.toFixed(1)}㎡\n・クロス 壁${g.kabe.toFixed(1)}㎡＋天井${g.tenjo.toFixed(1)}㎡、ロス込み約${g.cross.toFixed(0)}㎡\n・巾木 ${g.habaki.toFixed(0)}m\n\n修正版ができたら上げてください。`;
+ $('out').innerHTML=`<h2>${EST.kenmei||'見積'}　チェック結果</h2>
+ <div class="row"><span class="lv n">直す ${nn.length}</span><span class="lv k">確認 ${kk.length}</span><span class="note">税抜 ${tot!=null?yen(tot)+'円':'—'}／床 ${g.all.toFixed(1)}㎡${tot?` ＝ ${yen(tot/g.all)}円/㎡`:''}</span></div>
+ <h2 style="margin-top:10px">図面の数量 × 見積</h2><table><tr><th>項目</th><th>図面（ロス込み）</th><th>見積</th><th>差</th><th>判定</th></tr>${T.map(r=>`<tr><td>${r.label}</td><td class="num">${r.zu.toFixed(1)}${r.unit}</td><td class="num">${r.est?r.est+r.unit:'—'}</td><td class="num">${r.pct!=null?(r.pct>0?'+':'')+r.pct.toFixed(0)+'%':''}</td><td>${r.h||''}</td></tr>`).join('')}</table>
+ <h2 style="margin-top:10px">直すこと</h2>${fh(nn)||'<div class="note">なし</div>'}<h2 style="margin-top:10px">確認すること</h2>${fh(kk)||'<div class="note">なし</div>'}
+ <h2 style="margin-top:10px" class="noprint">修正依頼文の下書き（送る前に人が読む）</h2><div class="noprint"><pre id="msg"></pre><div class="row"><button class="sec mini" onclick="navigator.clipboard.writeText($('msg').textContent).then(()=>this.textContent='コピーしました')">コピー</button><span class="note">このアプリからは送りません。Chatworkなどへ貼るのは人が行います。</span></div></div>
+ <details style="margin-top:8px" class="noprint"><summary class="note">読み取った明細（${EST.items.length}行・見積側の数量と金額だけ）</summary><table><tr><th>大項目</th><th>名称</th><th>数量</th><th>単位</th><th>金額</th></tr>${EST.items.map(i=>`<tr><td>${i.cat}</td><td>${i.name}${i.note?` <span class="note">${i.note}</span>`:''}</td><td class="num">${i.qty}</td><td>${i.unit}</td><td class="num">${yen(i.amount)}</td></tr>`).join('')}</table></details>
+ <h2 style="margin-top:10px">機械では見られない点（人が見る）</h2><ul class="note" style="margin:0;padding-left:18px"><li>入口のドア・サッシの本体が、この見積と本体工事のどちらに入っているか</li><li>耐火ボードを貫通する部分の処理（エアコンのスリーブ・ダクト・配管）</li><li>図面の仕上げ表記と見積の仕上げが同じか（床・壁・天井）</li><li>窓の高さと天井高の納まり、設備の能力（空調・給湯・電気容量）</li></ul><div class="note" style="margin-top:8px">機械的な突き合わせです。図面の読みと現場の事情は、人が最後に確かめてください。</div>`;$('msg').textContent=msg;window.__chk={nn:nn.map(f=>f.t),kk:kk.map(f=>f.t),T}}
+try{const s=JSON.parse(localStorage.getItem('chk_rooms')||'[]');if(s.length)s.forEach(addRoom);else addRoom()}catch(e){addRoom()}
+</script></body></html>
