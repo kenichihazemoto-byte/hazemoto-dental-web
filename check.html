@@ -17,7 +17,7 @@ button{padding:7px 12px;border:0;border-radius:6px;background:var(--b);color:#ff
 .lv{display:inline-block;font-size:11px;padding:0 6px;border-radius:9px;color:#fff;margin-right:5px}.lv.n{background:#c00}.lv.k{background:#e08a00}.lv.o{background:#2e7d32}
 .f{border-left:4px solid #ccc;padding:4px 8px;margin:5px 0;background:#fafafa}.f.n{border-color:#c00;background:#fff5f5}.f.k{border-color:#e08a00;background:#fff9ed}.f.o{border-color:#2e7d32}
 .f b{font-size:13px}.f div{font-size:12px;color:#444;margin-top:2px}
-.num{text-align:right;white-space:nowrap}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0}
+.num{text-align:right;white-space:nowrap}tr.ai td{background:#fff8e1}tr.ai.low td{background:#ffe0e0}.pg{border:2px solid #ccc;cursor:pointer;flex:0 0 auto;text-align:center;font-size:11px;padding:2px;background:#fff}.pg.on{border-color:var(--b)}.pg canvas{display:block;max-height:110px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0}
 pre{white-space:pre-wrap;background:#f7f7f7;border:1px solid #ddd;padding:8px;font-size:12px;font-family:inherit;margin:0}
 @media print{header,.left,.noprint{display:none}.wrap{display:block;padding:0}.card{border:0;padding:0}body{background:#fff;font-size:11px}@page{size:A4;margin:12mm}}
 </style></head><body>
@@ -50,17 +50,23 @@ initAuth();
   <div class="safe">PDFはこの画面の中だけで読みます。<b>どこにも送りません。</b>原価・粗利の列は読み捨て、画面にも出しません。</div>
   <input type="file" id="fMitsu" accept="application/pdf"><div id="mitsuInfo" class="note" style="margin-top:6px">どっと原価の「見積原価明細書」「御見積書（内訳明細）」に対応。スキャン（画像）のPDFは読めません。</div>
  </div>
- <div class="card"><h2>② 部屋の表（図面から寸法を入れる）</h2>
+ <div class="card"><h2>② 図面（PDF）から部屋の表を下書きする</h2>
+  <div class="note">平面図のPDFを入れて、平面図のページを選び「読み取る」を押すと、AIが部屋の表を下書きします（30秒〜1分）。<b>図面だけを送ります。見積は送りません。</b>図面は保存されません。</div>
+  <div class="row"><input type="file" id="fZumen" accept="application/pdf"></div>
+  <div id="zPages" class="row" style="overflow-x:auto;flex-wrap:nowrap"></div>
+  <div class="row"><button id="bYomu" onclick="yomu()" disabled>読み取る</button><span id="zMsg" class="note"></span></div>
+ </div>
+ <div class="card"><h2>③ 部屋の表（確かめて直す）</h2>
   <div class="note">幅×奥行を入れると面積と周長が入ります。L字の部屋は面積と周長を直接入れてください（芯々の寸法で結構です）。</div>
   <div class="rooms"><table id="tRooms"><thead><tr><th>室名</th><th>幅m</th><th>奥行m</th><th>面積㎡</th><th>周長m</th><th>天井高m</th><th>床</th><th>壁ｸﾛｽ</th><th>天井ｸﾛｽ</th><th>巾木</th><th>ドア数</th><th>窓等㎡</th><th>ｸﾛｽ無し壁㎡</th><th></th></tr></thead><tbody></tbody></table></div>
   <div class="row"><button class="sec mini" onclick="addRoom()">＋ 室を足す</button><button class="sec mini" onclick="sample()">例を入れる（60㎡の店舗）</button><span id="roomSum" class="note"></span></div>
  </div>
- <div class="card"><h2>③ 条件</h2>
+ <div class="card"><h2>④ 条件</h2>
   <div class="row"><label><input type="checkbox" id="cTenjo" checked> 天井の下地とボードを<b>今回の見積で</b>施工する（二重天井・新設天井）</label></div>
   <div class="row">新設する間仕切り壁（耐火ボードを貼らない壁）　長さ <input type="number" id="mjL" step="0.1" style="width:70px"> m × 高さ <input type="number" id="mjH" step="0.1" value="2.4" style="width:60px"> m</div>
   <div class="row">ロス率：クロス <input type="number" id="lsC" value="8" style="width:50px">%　床 <input type="number" id="lsY" value="3" style="width:50px">%　巾木 <input type="number" id="lsH" value="10" style="width:50px">%　内法換算 <input type="number" id="lsN" value="4" style="width:50px">% 減</div>
  </div>
- <div class="card"><h2>④ すでに出している見積（重複を見る・任意）</h2>
+ <div class="card"><h2>⑤ すでに出している見積（重複を見る・任意）</h2>
   <input type="file" id="fPrev" accept="application/pdf"><div class="note" style="margin:4px 0">スキャンで読めないときは、項目を1行に1つ書いてください（例：壁：VTB21mm 2×8）。</div>
   <textarea id="prev" rows="3" style="width:100%" placeholder="ボード貼施工手間&#10;壁：VTB21mm 2×8&#10;天井：VTB21mm 2×6"></textarea>
  </div>
@@ -121,8 +127,8 @@ $('fPrev').onchange=async e=>{const f=e.target.files[0];if(!f)return;const p=awa
 async function loadUrl(u){await onMitsu(await(await fetch(u)).arrayBuffer());return EST&&{k:EST.kenmei,n:EST.items.length,t:EST.total,c:EST.cats.map(c=>c.name+':'+c.amount)}}
 // ---------- 部屋の表 ----------
 const YUKA=['長尺・CF','フローリング','タイル','カーペット','その他','なし'];
-function addRoom(d){d=d||{};const tr=document.createElement('tr');const sel=(k,v)=>`<select data-k="${k}">${['○','×'].map(o=>`<option${(v===false?'×':'○')===o?' selected':''}>${o}</option>`).join('')}</select>`;
- tr.innerHTML=`<td><input type="text" data-k="name" value="${d.name||''}"></td><td><input type="number" step="0.001" data-k="w" value="${d.w||''}"></td><td><input type="number" step="0.001" data-k="d" value="${d.d||''}"></td><td><input type="number" step="0.01" data-k="area" value="${d.area||''}"></td><td><input type="number" step="0.01" data-k="peri" value="${d.peri||''}"></td><td><input type="number" step="0.05" data-k="ch" value="${d.ch||2.4}"></td><td><select data-k="yuka">${YUKA.map(y=>`<option${(d.yuka||YUKA[0])===y?' selected':''}>${y}</option>`).join('')}</select></td><td>${sel('kabe',d.kabe)}</td><td>${sel('tenjo',d.tenjo)}</td><td>${sel('habaki',d.habaki)}</td><td><input type="number" data-k="door" value="${d.door||0}" style="width:44px"></td><td><input type="number" step="0.1" data-k="mado" value="${d.mado||0}"></td><td><input type="number" step="0.1" data-k="nashi" value="${d.nashi||0}"></td><td><button class="sec mini" onclick="this.closest('tr').remove();sumRooms()">×</button></td>`;
+function addRoom(d){d=d||{};const tr=document.createElement('tr');if(d.ai){tr.className='ai'+(d.conf==='低'?' low':'');tr.title='AI下書き（確かさ：'+(d.conf||'—')+'）'+(d.memo?'\n'+d.memo:'')}const sel=(k,v)=>`<select data-k="${k}">${['○','×'].map(o=>`<option${(v===false?'×':'○')===o?' selected':''}>${o}</option>`).join('')}</select>`;
+ tr.innerHTML=`<td><input type="text" data-k="name" value="${d.name||''}">${d.ai?`<div class="note" style="white-space:normal;max-width:160px">AI・${d.conf||''}${d.chk?'・'+d.chk:''}</div>`:''}</td><td><input type="number" step="0.001" data-k="w" value="${d.w||''}"></td><td><input type="number" step="0.001" data-k="d" value="${d.d||''}"></td><td><input type="number" step="0.01" data-k="area" value="${d.area||''}"></td><td><input type="number" step="0.01" data-k="peri" value="${d.peri||''}"></td><td><input type="number" step="0.05" data-k="ch" value="${d.ch||2.4}"></td><td><select data-k="yuka">${YUKA.map(y=>`<option${(d.yuka||YUKA[0])===y?' selected':''}>${y}</option>`).join('')}</select></td><td>${sel('kabe',d.kabe)}</td><td>${sel('tenjo',d.tenjo)}</td><td>${sel('habaki',d.habaki)}</td><td><input type="number" data-k="door" value="${d.door||0}" style="width:44px"></td><td><input type="number" step="0.1" data-k="mado" value="${d.mado||0}"></td><td><input type="number" step="0.1" data-k="nashi" value="${d.nashi||0}"></td><td><button class="sec mini" onclick="this.closest('tr').remove();sumRooms()">×</button></td>`;
  tr.addEventListener('input',e=>{const k=e.target.dataset.k;if(k==='w'||k==='d'){const w=+tr.querySelector('[data-k=w]').value,dd=+tr.querySelector('[data-k=d]').value;if(w&&dd){tr.querySelector('[data-k=area]').value=(w*dd).toFixed(2);tr.querySelector('[data-k=peri]').value=(2*(w+dd)).toFixed(2)}}sumRooms()});
  $('tRooms').tBodies[0].appendChild(tr);sumRooms()}
 function rooms(){return [...$('tRooms').tBodies[0].rows].map(tr=>{const o={};tr.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;o[k]=el.tagName==='SELECT'&&k!=='yuka'?el.value==='○':(el.type==='number'?+el.value||0:el.value)});return o}).filter(r=>r.area>0)}
@@ -186,5 +192,31 @@ function render(g,T,F){const nn=F.filter(f=>f.lv==='n'),kk=F.filter(f=>f.lv==='k
  <h2 style="margin-top:10px" class="noprint">修正依頼文の下書き（送る前に人が読む）</h2><div class="noprint"><pre id="msg"></pre><div class="row"><button class="sec mini" onclick="navigator.clipboard.writeText($('msg').textContent).then(()=>this.textContent='コピーしました')">コピー</button><span class="note">このアプリからは送りません。Chatworkなどへ貼るのは人が行います。</span></div></div>
  <details style="margin-top:8px" class="noprint"><summary class="note">読み取った明細（${EST.items.length}行・見積側の数量と金額だけ）</summary><table><tr><th>大項目</th><th>名称</th><th>数量</th><th>単位</th><th>金額</th></tr>${EST.items.map(i=>`<tr><td>${i.cat}</td><td>${i.name}${i.note?` <span class="note">${i.note}</span>`:''}</td><td class="num">${i.qty}</td><td>${i.unit}</td><td class="num">${yen(i.amount)}</td></tr>`).join('')}</table></details>
  <h2 style="margin-top:10px">機械では見られない点（人が見る）</h2><ul class="note" style="margin:0;padding-left:18px"><li>入口のドア・サッシの本体が、この見積と本体工事のどちらに入っているか</li><li>耐火ボードを貫通する部分の処理（エアコンのスリーブ・ダクト・配管）</li><li>図面の仕上げ表記と見積の仕上げが同じか（床・壁・天井）</li><li>窓の高さと天井高の納まり、設備の能力（空調・給湯・電気容量）</li></ul><div class="note" style="margin-top:8px">機械的な突き合わせです。図面の読みと現場の事情は、人が最後に確かめてください。</div>`;$('msg').textContent=msg;window.__chk={nn:nn.map(f=>f.t),kk:kk.map(f=>f.t),T}}
+// ---------- 図面 → 部屋の表（AI下書き） ----------
+let ZPDF=null,ZPAGE=1;
+$('fZumen').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('zMsg').textContent='図面を開いています…';
+ ZPDF=await pdfjsLib.getDocument({data:await f.arrayBuffer(),cMapUrl:CMAP+'cmaps/',cMapPacked:true}).promise;const box=$('zPages');box.innerHTML='';let best=1,bestSc=-1;
+ for(let p=1;p<=Math.min(ZPDF.numPages,12);p++){const pg=await ZPDF.getPage(p);const vp=pg.getViewport({scale:0.18});const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+  const tx=(await pg.getTextContent()).items.map(i=>i.str).join(' ');const sc=(tx.match(/CH|帖|平面|トイレ|洗面|キッチン|厨房|テナント|洋室|和室|LDK|事務所|診察|待合|受付|店舗|客席/g)||[]).length;if(sc>bestSc){bestSc=sc;best=p}
+  const d=document.createElement('div');d.className='pg';d.dataset.p=p;d.appendChild(cv);d.appendChild(document.createTextNode(p+'ページ'));d.onclick=()=>selPage(p);box.appendChild(d)}
+ selPage(best);$('bYomu').disabled=false;$('zMsg').textContent=`${ZPDF.numPages}ページ。平面図らしいページ（${best}）を選んでいます。違えば押し直してください。`};
+function selPage(p){ZPAGE=p;document.querySelectorAll('.pg').forEach(d=>d.classList.toggle('on',+d.dataset.p===p))}
+async function yomu(){if(!ZPDF)return;const msg=$('zMsg'),b=$('bYomu');b.disabled=true;msg.textContent='読み取っています（30秒〜1分）…';
+ try{const pg=await ZPDF.getPage(ZPAGE);const v0=pg.getViewport({scale:1});const sc=2400/Math.max(v0.width,v0.height);const vp=pg.getViewport({scale:sc});const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:cx,viewport:vp}).promise;
+  const image=cv.toDataURL('image/jpeg',0.85);const tc=await pg.getTextContent();
+  // 1文字ずつのPDFでも読めるよう、隣り合う文字をつないでから送る
+  const its=tc.items.filter(i=>i.str.trim()).map(i=>({x:i.transform[4],y:v0.height-i.transform[5],w:i.width,s:i.str})).sort((a,b)=>a.y-b.y||a.x-b.x);const ws=[];let t=null;for(const it of its){if(t&&Math.abs(it.y-t.y)<1.5&&it.x-(t.x+t.w)<2.5&&it.x>=t.x){t.s+=it.s;t.w=it.x+it.w-t.x}else{t={...it};ws.push(t)}}
+  const text=ws.map(w=>`${N(w.s).trim()}@${Math.round(w.x)},${Math.round(w.y)}`).join('\n');
+  const tok=window.sbAuth?(await sbAuth.auth.getSession()).data.session?.access_token:null;if(!tok)throw new Error('ログインしてから使ってください');
+  const r=await fetch('https://rrfeqnzxhbxntyewgeyj.supabase.co/functions/v1/zumen-heya',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({image,text})});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||('HTTP '+r.status));ukeru(j);
+ }catch(err){msg.innerHTML='<b style="color:#c00">読み取れませんでした：</b>'+err.message+'　部屋の表に手で入れてください。'}finally{b.disabled=false}}
+function ukeru(j){const tb=$('tRooms').tBodies[0];tb.innerHTML='';let nLow=0,nDiff=0;
+ (j.rooms||[]).forEach(r=>{const area=+r.area||((+r.w||0)*(+r.d||0));let chk='';if(r.area_table&&area){const df=(area-r.area_table)/r.area_table*100;if(Math.abs(df)>8){chk=`面積表${r.area_table}㎡と${df>0?'+':''}${df.toFixed(0)}%`;nDiff++}else chk='面積表と一致'}
+  if(r.confidence==='低')nLow++;
+  addRoom({ai:true,conf:r.confidence,chk,memo:r.notes,name:r.name,w:r.w||'',d:r.d||'',area:area?area.toFixed(2):'',peri:r.perimeter?(+r.perimeter).toFixed(2):'',ch:r.ch||2.4,yuka:YUKA.includes(r.yuka)?r.yuka:(r.yuka?'その他':YUKA[0]),door:r.doors||0,mado:r.mado||0})});
+ if(j.partition_m)$('mjL').value=j.partition_m;
+ const ch=(j.rooms||[]).find(r=>r.ch);if(ch)$('mjH').value=ch.ch;
+ $('zMsg').innerHTML=`<b>${(j.rooms||[]).length}室を下書きしました。</b>黄色＝AIの下書き、赤＝確かさ「低」（${nLow}室）。${nDiff?`図面の面積表と8%以上違う室が${nDiff}あります。`:''}<br>${j.scale_note?'寸法の読み方：'+j.scale_note+'<br>':''}${(j.warnings||[]).length?'気をつける点：'+j.warnings.join('／'):''}<br><b>使う前に、必ず人が図面と見比べて直してください。</b>`;sumRooms()}
 try{const s=JSON.parse(localStorage.getItem('chk_rooms')||'[]');if(s.length)s.forEach(addRoom);else addRoom()}catch(e){addRoom()}
 </script></body></html>
