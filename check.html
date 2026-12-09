@@ -43,7 +43,7 @@ async function doLogin(){var msg=document.getElementById('loginMsg');msg.textCon
 async function doLogout(){await sbAuth.auth.signOut();location.reload();}
 initAuth();
 </script>
-<header><h1>見積チェック工房 <small>図面の数量 × 見積書の過不足・漏れ・重複</small></h1><div style="font-size:12px"><span id="ver"></span>　<a href="index.html" style="color:#fff">→ 歯科見積（青）</a>　<a href="gaisan.html" style="color:#fff">→ 概算工房（緑）</a>　<a href="#" onclick="doLogout();return false" style="color:#fff">ログアウト</a></div></header>
+<header><h1>見積チェック工房 <small>図面の数量 × 見積書の過不足・漏れ・重複</small></h1><div style="font-size:12px"><span id="ver"></span>　<a href="index.html" style="color:#fff">→ 歯科見積（青）</a>　<a href="gaisan.html" style="color:#fff">→ 概算工房（緑）</a>　<a href="henkan.html" style="color:#fff">→ 見積変換工房（橙）</a>　<a href="menu.html" style="color:#fff">→ 看板メニュー（青緑）</a>　<a href="#" onclick="doLogout();return false" style="color:#fff">ログアウト</a></div></header>
 <div class="wrap">
 <div class="left">
  <div class="card"><h2>① 見積書（PDF）</h2>
@@ -207,7 +207,8 @@ async function yomu(){if(!ZPDF)return;const msg=$('zMsg'),b=$('bYomu');b.disable
   // 1文字ずつのPDFでも読めるよう、隣り合う文字をつないでから送る
   const its=tc.items.filter(i=>i.str.trim()).map(i=>({x:i.transform[4],y:v0.height-i.transform[5],w:i.width,s:i.str})).sort((a,b)=>a.y-b.y||a.x-b.x);const ws=[];let t=null;for(const it of its){if(t&&Math.abs(it.y-t.y)<1.5&&it.x-(t.x+t.w)<2.5&&it.x>=t.x){t.s+=it.s;t.w=it.x+it.w-t.x}else{t={...it};ws.push(t)}}
   const text=ws.map(w=>`${N(w.s).trim()}@${Math.round(w.x)},${Math.round(w.y)}`).join('\n');
-  const tok=window.sbAuth?(await sbAuth.auth.getSession()).data.session?.access_token:null;if(!tok)throw new Error('ログインしてから使ってください');
+  const tok=(typeof sbAuth!=='undefined')?(await sbAuth.auth.getSession()).data.session?.access_token:null;   // sbAuth は const なので window.sbAuth では見えない（2026-12-09 修正）
+  if(!tok)throw new Error('ログインしてから使ってください');
   const r=await fetch('https://rrfeqnzxhbxntyewgeyj.supabase.co/functions/v1/zumen-heya',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({image,text})});
   const j=await r.json();if(!j.ok)throw new Error(j.error||('HTTP '+r.status));ukeru(j);
  }catch(err){msg.innerHTML='<b style="color:#c00">読み取れませんでした：</b>'+err.message+'　部屋の表に手で入れてください。'}finally{b.disabled=false}}

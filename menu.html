@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ハゼモト建設｜看板メニュー（即答見積）</title>
+<style>
+*{box-sizing:border-box}body{font-family:-apple-system,"Hiragino Sans",sans-serif;margin:0;background:#f4f6f8;color:#222;font-size:18px}
+header{background:#00695c;color:#fff;padding:10px 16px}header h1{margin:0;font-size:20px}
+.ban{background:#fff3cd;color:#7a5b00;padding:6px 16px;font-size:14px;border-bottom:1px solid #e6d28a}
+main{max-width:900px;margin:0 auto;padding:12px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tab{flex:1;padding:14px 6px;font-size:17px;border:2px solid #00695c;background:#fff;color:#00695c;border-radius:10px;font-weight:700}
+.tab.on{background:#00695c;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.big{padding:18px 10px;font-size:18px;border:2px solid #90a4ae;background:#fff;border-radius:12px;text-align:left;font-weight:600;min-height:64px}
+.big:active{background:#e0f2f1}.big small{display:block;font-weight:400;color:#607d8b;font-size:13px;margin-top:4px}
+.step{background:#fff;border-radius:12px;padding:12px;margin:10px 0;border:1px solid #cfd8dc}
+.step h2{margin:0 0 8px;font-size:17px;color:#37474f}
+.opt{display:block;width:100%;text-align:left;padding:14px;margin:6px 0;border:2px solid #90a4ae;border-radius:10px;background:#fff;font-size:17px}
+.opt.sel{border-color:#00695c;background:#e0f2f1;font-weight:700}
+.price{font-size:40px;font-weight:800;color:#b71c1c;margin:4px 0}.price small{font-size:16px;color:#555;font-weight:400}
+.say{background:#e3f2fd;border-left:6px solid #1565c0;padding:10px;border-radius:6px;font-size:17px;line-height:1.7}
+.kv{font-size:15px;line-height:1.7}.kv b{display:inline-block;min-width:7.5em;color:#455a64}
+.back{background:none;border:none;color:#1565c0;font-size:16px;padding:8px 0}
+.act{padding:14px 18px;font-size:17px;border:none;border-radius:10px;background:#00695c;color:#fff;font-weight:700;margin:4px 4px 4px 0}
+.act.sub{background:#546e7a}.act.warn{background:#c62828}
+.badge{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;margin-left:6px;vertical-align:middle;font-weight:600}
+.b-調べた{background:#bbdefb;color:#0d47a1}.b-推定{background:#fff59d;color:#7a5b00}.b-要確認{background:#ffab91;color:#8a1c00}.b-実績{background:#c8e6c9;color:#00695c}.b-案{background:#eee;color:#555}
+.qty{display:flex;align-items:center;gap:12px;margin:8px 0}.qty button{width:52px;height:52px;font-size:28px;border-radius:10px;border:2px solid #90a4ae;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:1px solid #e0e0e0;padding:6px;text-align:left}
+input,textarea,select{font-size:17px;padding:10px;border:1px solid #90a4ae;border-radius:8px;width:100%;margin:4px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row label{font-size:15px}
+.cart{position:sticky;bottom:0;background:#fff;border-top:3px solid #00695c;padding:10px 16px;box-shadow:0 -2px 8px #0002}
+.hide{display:none}
+@media print{header,.ban,.tabs,.cart .act,.noprint,#catalog{display:none!important}body{background:#fff}.cart{position:static;box-shadow:none}}
+</style></head><body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<div id="loginOverlay" style="position:fixed;inset:0;background:#00695c;display:none;align-items:center;justify-content:center;z-index:1000">
+  <div style="background:#fff;border-radius:12px;padding:28px;width:340px;max-width:90%">
+    <div style="font-size:16px;font-weight:700;color:#00695c;margin-bottom:4px">看板メニュー（即答見積）</div>
+    <div style="font-size:12px;color:#666;margin-bottom:14px">歯科見積アプリと同じアカウントでログインしてください。</div>
+    <input id="loginEmail" type="email" placeholder="メールアドレス" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:6px;margin-bottom:8px">
+    <input id="loginPass" type="password" placeholder="パスワード" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:6px;margin-bottom:10px" onkeydown="if(event.key==='Enter')doLogin()">
+    <button onclick="doLogin()" style="width:100%;background:#00695c">ログイン</button>
+    <div id="loginMsg" style="font-size:12px;margin-top:8px;min-height:16px"></div>
+  </div></div>
+<script>
+const SB_URL="https://rrfeqnzxhbxntyewgeyj.supabase.co";const PUB_KEY="sb_publishable_GE3cACbThh42Ln5fBSmH-Q_VMfKD0UD";
+const sbAuth=window.supabase.createClient(SB_URL,PUB_KEY);
+async function initAuth(){var s=(await sbAuth.auth.getSession()).data.session;document.getElementById('loginOverlay').style.display=s?'none':'flex';if(s)fillTanto(s);}
+function fillTanto(s){try{var u=s.user;var nm=(u.user_metadata&&u.user_metadata.name)||((u.email||'').split('@')[0]);var el=document.getElementById('tanto');if(el&&!el.value)el.value=nm;}catch(e){}}
+async function doLogin(){var msg=document.getElementById('loginMsg');msg.textContent='認証中…';msg.style.color='#555';
+  var {data,error}=await sbAuth.auth.signInWithPassword({email:document.getElementById('loginEmail').value.trim(),password:document.getElementById('loginPass').value});
+  if(error){msg.style.color='#c00';msg.textContent='ログイン失敗：'+error.message;return;}
+  msg.textContent='';document.getElementById('loginOverlay').style.display='none';fillTanto(data.session);}
+async function doLogout(){await sbAuth.auth.signOut();location.reload();}
+initAuth();
+</script>
+<header style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h1>看板メニュー（即答見積） <small style="font-size:12px;font-weight:400">電話の即答用</small></h1><div style="font-size:12px">　<a href="index.html" style="color:#fff">→ 歯科見積（青）</a>　<a href="gaisan.html" style="color:#fff">→ 概算工房（緑）</a>　<a href="check.html" style="color:#fff">→ 見積チェック工房（紫）</a>　<a href="henkan.html" style="color:#fff">→ 見積変換工房（橙）</a>　<a href="#" onclick="doLogout();return false" style="color:#fff">ログアウト</a></div></header>
+<div class="ban" style="background:#ffe0e0;color:#8a1c00;border-bottom:2px solid #c62828;font-size:16px;font-weight:700">価格は案（社長確認前）です。お客様へは「担当者が確認して正式にお出しします」と伝えてください。</div>
+<div class="ban">売価はログイン後にサーバから読みます（原価・粗利・競合対策の値は画面にもソースにもありません）。<span class="noprint">　<label><input type="checkbox" id="chkMark" checked style="width:auto"> 確認印を表示</label>　<label><input type="checkbox" id="chkKeihi" checked style="width:auto"> 諸経費10%を含める</label></span></div>
+<main>
+<div class="tabs noprint" id="tabs"></div>
+<div id="catalog"></div>
+<div id="detail"></div>
+</main>
+<div class="cart" id="cart"></div>
+<script>
+var D=null;
+var CATS=[["tenken","点検・出張","行く費用・点検"],["tema","手間だけの小工事","部材なし・調整"],["buzai","部材ありの小工事","戸車・丁番・網戸など"],["setsubi","設備の入替","エコキュート・給湯器・IH・食洗機"]];
+var state={tab:1,cat:null,item:null,vi:null,qty:1,cart:[],keihi:true,mark:true};
+function yen(n){return n.toLocaleString("ja-JP")+"円"}
+function bd(s){return state.mark&&s?'<span class="badge b-'+s+'">'+s+'</span>':''}
+function price(v){return state.keihi?v.p:v.pn}
+function visitFee(){return state.keihi?D.visit.p:D.visit.pn}
+function $(id){return document.getElementById(id)}
+function tabs(){var t=[[1,"① その場で答える"],[2,"② 幅で答える"],[3,"③ 担当へ回す"]];
+ $("tabs").innerHTML=t.map(function(x){return '<button class="tab '+(state.tab==x[0]?'on':'')+'" onclick="setTab('+x[0]+')">'+x[1]+'</button>'}).join("")}
+function setTab(n){state.tab=n;state.cat=null;state.item=null;state.vi=null;render()}
+function render(){tabs();if(!D){return}var c=$("catalog"),d=$("detail");c.innerHTML="";d.innerHTML="";
+ if(state.tab==1){
+  if(!state.cat){c.innerHTML='<div class="step"><h2>何についてのお問い合わせですか</h2><div class="grid">'+CATS.map(function(x){return '<button class="big" onclick="pickCat(\''+x[0]+'\')">'+x[1]+'<small>'+x[2]+'</small></button>'}).join("")+'</div></div>';}
+  else if(state.item==null){var its=D.items.filter(function(i){return i.cat==state.cat});
+   c.innerHTML='<button class="back" onclick="pickCat(null)">← 戻る</button><div class="step"><h2>どれですか</h2><div class="grid">'+its.map(function(i){return '<button class="big" onclick="pickItem(\''+i.id+'\')">'+i.name+'<small>'+i.ask+'</small></button>'}).join("")+'</div></div>';}
+  else{renderItem()}
+ }else if(state.tab==2){
+  c.innerHTML='<div class="step"><h2>幅でお答えする（現地確認で確定）</h2>'+D.t2.map(function(t){
+   var rng=t.lo==null?'<b>分からない（未調査）</b>':'<span class="price" style="font-size:24px">'+Math.round(t.lo/10000*10)/10+'〜'+Math.round(t.hi/10000*10)/10+'万円</span>';
+   return '<div class="step"><b>'+t.name+'</b>（'+t.cond+'）'+bd(t.lo==null?'要確認':'案')+'<br>'+rng+' <small>税込・目安</small><div class="kv"><b>現地で変わる</b>'+t.genchi+'<br><b>言い方</b>「目安は'+(t.lo==null?'現地を見てから':Math.round(t.lo/10000*10)/10+'〜'+Math.round(t.hi/10000*10)/10+'万円')+'です。現地を確認して確定します」<br><b>回し先</b>'+t.to+'</div><button class="act sub" onclick="addMemo2(\''+t.id+'\')">見積メモに追加</button></div>'}).join("")+'</div>';
+ }else{
+  c.innerHTML='<div class="step"><h2>その場で答えない（担当へ回す）</h2>'+D.t3.map(function(t){return '<div class="step"><b>'+t.name+'</b><div class="kv"><b>理由</b>'+t.why+'<br><b>回し先（案）</b>'+t.to+'</div><div class="say">電話での言い方：'+t.say+'</div><button class="act sub" onclick="addMemo3(\''+t.id+'\')">見積メモに追加</button></div>'}).join("")+
+  '<div class="step"><b>「他社の見積がある」「もっと安くならない？」と言われたら</b><div class="say">「担当から折り返します」と伝えて、メモに『相見積あり・他社金額』を書いて担当へ回す。パート画面には競合対策の値は出ません。</div></div></div>';
+ }
+ renderCart()}
+function pickCat(c){state.cat=c;state.item=null;state.vi=null;render()}
+function pickItem(id){state.item=id;state.vi=null;state.qty=1;render()}
+function getItem(){return D.items.filter(function(i){return i.id==state.item})[0]}
+function renderItem(){var it=getItem(),h='<button class="back" onclick="pickItem(null)">← 戻る</button><div class="step"><h2>'+it.name+'：'+it.ask+'</h2>';
+ it.v.forEach(function(v,i){h+='<button class="opt '+(state.vi===i?'sel':'')+'" onclick="pickV('+i+')">'+v.l+bd(v.st)+'<span style="float:right">'+yen(price(v))+'</span></button>'});
+ h+='</div>';$("catalog").innerHTML=h;
+ if(state.vi!=null){var v=it.v[state.vi],unit=price(v),sub=unit*state.qty,x='<div class="step">';
+  if(it.qty)x+='<div class="qty"><button onclick="chq(-1)">−</button><b style="font-size:26px">'+state.qty+it.unit+'</b><button onclick="chq(1)">＋</button></div>';
+  x+='<div class="price">'+yen(sub)+' <small>税込'+(it.visit=="add"?'（作業費。点検・他の作業のついでならこの金額。この作業だけで伺うときは出張費'+yen(visitFee())+'を別に）':it.visit=="tenken"?'（出張込み）':'（訪問・撤去処分込み）')+'</small></div>'+bd(v.st)+' '+bd('案');
+  x+='<div class="say"><b>お客様への言い方</b><br>「'+it.name+'（'+v.l+'）は、税込で'+yen(sub)+'です。含むのは、'+it.fuku+'。含まないのは、'+it.fukanai+'。'+it.genchi+'の場合は金額が変わることがあります。」</div>';
+  x+='<div class="kv" style="margin-top:8px"><b>含むもの</b>'+it.fuku+'<br><b>含まないもの</b>'+it.fukanai+'<br><b>現地で変わる</b>'+it.genchi+'</div>';
+  x+='<button class="act" onclick="addCart()">見積メモに追加</button></div>';$("detail").innerHTML=x}else $("detail").innerHTML=""}
+function pickV(i){state.vi=i;renderItem();renderCart()}
+function chq(n){state.qty=Math.max(1,state.qty+n);renderItem()}
+function addCart(){var it=getItem(),v=it.v[state.vi];state.cart.push({k:1,name:it.name+'（'+v.l+'）',qty:state.qty,unit:it.unit,price:price(v),visit:it.visit,fuku:it.fuku,fukanai:it.fukanai,genchi:it.genchi,st:v.st});state.vi=null;state.item=null;state.cat=null;render()}
+function addMemo2(id){var t=D.t2.filter(function(x){return x.id==id})[0];state.cart.push({k:2,name:t.name+'（'+t.cond+'）',lo:t.lo,hi:t.hi,to:t.to,genchi:t.genchi});renderCart()}
+function addMemo3(id){var t=D.t3.filter(function(x){return x.id==id})[0];state.cart.push({k:3,name:t.name,to:t.to});renderCart()}
+function totals(){if(!D)return{fix:0,vf:0,total:0,lo:0,hi:0,any2:false,add:0,hasVisit:false};var add=0,hasVisit=false,fix=0,lo=0,hi=0,any2=false;
+ state.cart.forEach(function(l,i){if(l.k==1){var s=l.price*l.qty;fix+=s;if(l.visit=="add")add+=s;else hasVisit=true}if(l.k==2){any2=true;lo+=l.lo||0;hi+=l.hi||0}});
+ var vf=0;if(!hasVisit&&add>0&&add<D.freeOver)vf=visitFee();
+ return{fix:fix,vf:vf,total:fix+vf,lo:lo,hi:hi,any2:any2,add:add,hasVisit:hasVisit}}
+function memoText(){var t=totals(),n=$("cn")?$("cn").value:"",p=$("cp")?$("cp").value:"",m=$("cm")?$("cm").value:"";
+ var s="【見積メモ（案）】\nお客様名："+n+"\n電話："+p+"\n日付："+new Date().toISOString().slice(0,10)+"\n";
+ state.cart.forEach(function(l){if(l.k==1)s+="・"+l.name+(l.qty>1?" ×"+l.qty+l.unit:"")+"　"+yen(l.price*l.qty)+"\n";
+  if(l.k==2)s+="・［幅］"+l.name+"　"+(l.lo==null?"分からない":yen(l.lo)+"〜"+yen(l.hi))+"（現地確認で確定／回し先："+l.to+"）\n";
+  if(l.k==3)s+="・［回す］"+l.name+"　→"+l.to+"\n"});
+ if(t.vf)s+="・出張費　"+yen(t.vf)+"（作業費"+yen(D.freeOver)+"以上で無料）\n";
+ s+="合計（税込・即答分）："+yen(t.total)+(t.any2?"　＋幅のもの "+yen(t.lo)+"〜"+yen(t.hi):"")+"\n諸経費："+(state.keihi?"含む(10%)":"含まない")+"\n備考："+m+"\n※案の価格。担当者が確認して正式にお出しします。";return s}
+function renderCart(){var t=totals(),h='<div class="noprint"><b>見積メモ</b>　'+state.cart.length+'件　合計 <span style="font-size:24px;font-weight:800;color:#b71c1c">'+yen(t.total)+'</span>'+(t.any2?' ＋幅 '+yen(t.lo)+'〜'+yen(t.hi):'')+(t.vf?'（出張費'+yen(t.vf)+'含む）':'')+'</div>';
+ if(state.cart.length){h+='<table>'+state.cart.map(function(l,i){return '<tr><td>'+(l.k==1?l.name+(l.qty>1?' ×'+l.qty:''):l.k==2?'［幅］'+l.name:'［回す］'+l.name)+'</td><td>'+(l.k==1?yen(l.price*l.qty):l.k==2?(l.lo==null?'分からない':yen(l.lo)+'〜'+yen(l.hi)):l.to)+'</td><td class="noprint"><button onclick="del('+i+')">削除</button></td></tr>'}).join("")+'</table>';
+  h+='<div class="row"><input id="cn" placeholder="お客様名" style="flex:1"><input id="cp" placeholder="電話番号" style="flex:1"></div><textarea id="cm" rows="2" placeholder="備考（住所・希望日・相見積の有無など）"></textarea>';
+  h+='<button class="act" onclick="copyMemo()">コピー（担当者へ貼る）</button><button class="act sub" onclick="csv()">CSVで保存（Excel用）</button><button class="act sub" onclick="window.print()">印刷／PDF</button><button class="act warn" onclick="state.cart=[];render()">全部消す</button><div class="noprint" style="font-size:13px;color:#555">送信はしません。コピーして担当者へ渡してください。</div>'}
+ $("cart").innerHTML=h}
+function del(i){state.cart.splice(i,1);renderCart()}
+function copyMemo(){var s=memoText();(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(function(){alert("コピーしました")},function(){var a=document.createElement("textarea");a.value=s;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();alert("コピーしました")})}
+function csv(){var r=[["お客様名",$("cn").value],["電話",$("cp").value],["区分","内容","数量","金額(税込)","備考"]];
+ state.cart.forEach(function(l){r.push(l.k==1?["即答",l.name,l.qty,l.price*l.qty,""]:l.k==2?["幅",l.name,"",(l.lo==null?"分からない":l.lo+"〜"+l.hi),l.to]:["回す",l.name,"","",l.to])});
+ var t=totals();if(t.vf)r.push(["出張費","",1,t.vf,""]);r.push(["合計","","",t.total,"案"]);
+ var s="﻿"+r.map(function(x){return x.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n");
+ var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s],{type:"text/csv"}));a.download="見積メモ.csv";a.click()}
+$("chkMark").onchange=function(){state.mark=this.checked;render()};
+$("chkKeihi").onchange=function(){state.keihi=this.checked;render()};
+render();
+var FN_MENU="https://rrfeqnzxhbxntyewgeyj.supabase.co/functions/v1/menu-box";
+async function loadMenu(){var c=$("catalog");
+ var s=null;try{s=(await sbAuth.auth.getSession()).data.session}catch(e){}
+ if(!s){c.innerHTML='<div class="step">ログインすると売価を読み込みます。</div>';return}
+ c.innerHTML='<div class="step">売価を読み込んでいます…</div>';
+ try{var r=await fetch(FN_MENU,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify({action:"menu_get"})});
+  if(r.status===404)throw new Error("看板メニューのサーバがまだ公開されていません");
+  var j=await r.json();if(!j.ok)throw new Error(j.error||("HTTP "+r.status));
+  D=j.price;render()}catch(e){c.innerHTML='<div class="step" style="color:#c00"><b>読めませんでした：</b>'+String(e.message).replace(/</g,"&lt;")+'</div>'}}
+if(typeof sbAuth!=="undefined"){sbAuth.auth.onAuthStateChange(function(ev,s){if(s&&ev==="SIGNED_IN")loadMenu()});loadMenu()}
+else{$("catalog").innerHTML='<div class="step">ログイン画面が読み込めませんでした。</div>'}
+</script></body></html>
