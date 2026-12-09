@@ -30,7 +30,7 @@ input,textarea,select{font-size:17px;padding:10px;border:1px solid #90a4ae;borde
 .cart{position:sticky;bottom:0;background:#fff;border-top:3px solid #00695c;padding:10px 16px;box-shadow:0 -2px 8px #0002}
 .hojo{background:#fff9c4;border:2px solid #f9a825;border-radius:12px;padding:10px 12px;margin:10px 0}.hojo h3{margin:0 0 6px;font-size:18px;color:#7a5b00}
 .hojo.old{background:#ffebee;border-color:#c62828}.hojo.old h3{color:#b71c1c}.hojo.none{background:#eceff1;border-color:#90a4ae;font-size:15px}
-.hojo .warn,.step .warn{background:#c62828;color:#fff;padding:8px;border-radius:6px;font-weight:700;margin:6px 0;font-size:15px}
+.reg{font-weight:700;font-size:15px;margin:4px 0 8px;color:#33691e}.hojo.old .reg,.step .reg.o{color:#b71c1c}.hojo .warn,.step .warn{background:#c62828;color:#fff;padding:8px;border-radius:6px;font-weight:700;margin:6px 0;font-size:15px}
 .hide{display:none}
 @media print{header,.ban,.tabs,.cart .act,.noprint,#catalog{display:none!important}body{background:#fff}.cart{position:static;box-shadow:none}}
 </style></head><body>
@@ -70,7 +70,8 @@ var D=null;
 var CATS=[["tenken","点検・出張","行く費用・点検"],["tema","手間だけの小工事","部材なし・調整"],["buzai","部材ありの小工事","戸車・丁番・網戸など"],["setsubi","設備の入替","エコキュート・給湯器・IH・食洗機"]];
 var state={tab:1,cat:null,item:null,vi:null,qty:1,cart:[],keihi:true,mark:true};
 var HOJO={checked:"2026-12-09",
- say:"国の補助金が使える場合があります。ただ、補助金は国の年度予算で決まり、予算が無くなり次第終わりますので、一年中使えるとは限りません。使えるかどうかは、お見積りのときに担当者が確かめてお伝えします。",
+ reg:{no:"S003206",name:"ハゼモト建設株式会社",jigyo:"みらいエコ住宅2026・先進的窓リノベ2026・給湯省エネ2026（賃貸集合給湯は登録なし）",checked:"2026-12-10",url:"https://jutaku-shoene2026.mlit.go.jp/search-for-manufacturer/"},
+ say:"国の補助金が使える場合があります。当社は国の登録事業者ですので、申請は当社が代わりに行います。ただ、補助金は国の年度予算で決まり、予算が無くなり次第終わりますので、一年中使えるとは限りません。使えるかどうかは、お見積りのときに担当者が確かめてお伝えします。",
  schemes:{
   kyuto:{short:"給湯省エネ2026",name:"給湯省エネ2026事業（経済産業省）",target:"エコキュート／ハイブリッド給湯機／エネファーム",
    amount:"エコキュート 基本7万円／台（性能加算の機種は+3万円で計10万円）。ハイブリッド給湯機 10万円（加算+2万円）。エネファーム 17万円。電気温水器・蓄熱暖房機を撤去すると加算あり",
@@ -86,21 +87,24 @@ var HOJO={checked:"2026-12-09",
  items:{E1:{s:["kyuto"],t:"エコキュートは対象。性能加算の有無は機種で決まる"},E7:{s:["mirai"],t:"節湯水栓の対象になる型番のときだけ。小さな工事1つだけだと対象外のことがある"}},
  none:{E2:"ガス給湯器（従来型）",E3:"IHクッキングヒーター",E4:"ビルトイン食洗機",E5:"レンジフード（単体）"},
  y2027:"2027年の制度は、12/9時点で未発表（概算要求の段階）。決まるまで「来年も使える」とは言わない。"};
-function hojoDate0(){var a=HOJO.checked.split("-");return new Date(+a[0],+a[1]-1,+a[2])}
+function hojoDate0(x){var a=(x||HOJO.checked).split("-");return new Date(+a[0],+a[1]-1,+a[2])}
 function hojoFy(d){return d.getMonth()>=3?d.getFullYear():d.getFullYear()-1}
-function hojoOld(){var c=hojoDate0(),n=new Date();n=new Date(n.getFullYear(),n.getMonth(),n.getDate());return Math.round((n-c)/86400000)>30||hojoFy(n)!=hojoFy(c)}
+function hojoOld1(c){var n=new Date();n=new Date(n.getFullYear(),n.getMonth(),n.getDate());return Math.round((n-c)/86400000)>30||hojoFy(n)!=hojoFy(c)}
+function hojoOld(){return hojoOld1(hojoDate0())||hojoOld1(hojoDate0(HOJO.reg.checked))}
+function hojoSay(){var o=hojoOld(),t=HOJO.say.replace("当社は国の登録事業者ですので、申請は当社が代わりに行います。","");return o?t:HOJO.say}
+function hojoReg(){var r=HOJO.reg;return hojoOld()?'<div class="reg o">2026年の登録です。新しい年度の制度は登録し直しが要るため担当に確認</div>':'<div class="reg">当社は国の補助金の登録事業者です（登録番号 '+r.no+'）。お客様に代わって申請します（お客様ご本人は申請できません）。</div>'}
 function hojoDate(){var c=hojoDate0();return (c.getMonth()+1)+"月"+c.getDate()+"日"}
 function hojoWarn(){return '<div class="warn">補助金の情報が古い（'+hojoDate()+'確認）。お客様には「使える場合があるので担当が確認します」とだけ伝え、金額は言わない。</div>'}
 function hojoLink(u){return '<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>'}
 function hojoBox(id){var m=HOJO.items[id],old=hojoOld();
- if(m){var h='<div class="hojo'+(old?' old':'')+'"><h3>補助金が使える場合があります</h3>'+(old?hojoWarn():'');
+ if(m){var h='<div class="hojo'+(old?' old':'')+'"><h3>補助金が使える場合があります</h3>'+(old?hojoWarn():'')+hojoReg();
   m.s.forEach(function(k){var s=HOJO.schemes[k];h+='<div class="kv"><b>制度</b>'+s.name+'<br>'+(old?'':'<b>目安額</b>'+s.amount+'<br><b>状況</b>'+s.status+'（'+hojoDate()+'確認）<br>'+(s.note?'<b>注意</b>'+s.note+'<br>':''))+'<b>出典</b>'+hojoLink(s.url)+'</div>'});
   if(m.t)h+='<div class="kv"><b>この品目では</b>'+m.t+'</div>';
-  h+='<div class="say">電話での言い方：「'+HOJO.say+'」</div><div class="kv" style="font-size:13px">売価から補助金を引いた金額は言わない・約束しない。</div></div>';return h}
+  h+='<div class="say">電話での言い方：「'+hojoSay()+'」</div><div class="kv" style="font-size:13px">売価から補助金を引いた金額は言わない・約束しない。</div></div>';return h}
  if(HOJO.none[id])return '<div class="hojo none"><b>補助金：</b>'+HOJO.none[id]+'は、補助金の対象として確認できていません（'+hojoDate()+'時点）。使えるとは言わない。</div>';
  return ''}
 function hojoMemo(id){var m=HOJO.items[id];if(!m)return "";return "補助金："+m.s.map(function(k){return HOJO.schemes[k].short}).join("・")+"の対象の可能性（未確定・担当確認）"}
-function hojoList(){var old=hojoOld(),h='<div class="step"><h2>補助金の一覧（確認日 '+HOJO.checked+'）</h2>'+(old?hojoWarn():'')+'<div class="say">'+HOJO.say+'</div>';
+function hojoList(){var old=hojoOld(),h='<div class="step"><h2>補助金の一覧（確認日 '+HOJO.checked+'）</h2>'+(old?hojoWarn():'')+hojoReg()+'<div class="kv" style="font-size:13px"><b>登録事業</b>'+HOJO.reg.jigyo+'<br><b>確認日</b>'+HOJO.reg.checked+'<br><b>出典</b>'+hojoLink(HOJO.reg.url)+'</div><div class="say">'+hojoSay()+'</div>';
  Object.keys(HOJO.schemes).forEach(function(k){var s=HOJO.schemes[k];h+='<div class="hojo'+(old?' old':'')+'"><b>'+s.name+'</b><div class="kv"><b>対象</b>'+s.target+'<br>'+(old?'':'<b>目安額</b>'+s.amount+'<br><b>状況</b>'+s.status+'<br>')+'<b>確認日</b>'+HOJO.checked+'<br><b>出典</b>'+hojoLink(s.url)+(s.note&&!old?'<br><b>注意</b>'+s.note:'')+'</div></div>'});
  h+='<div class="hojo'+(old?' old':'')+'"><b>2027年の制度</b><div class="kv">'+HOJO.y2027+'</div></div>';
  h+='<div class="hojo none"><b>対象として確認できていないもの</b><div class="kv">ガス給湯器（従来型）・IHクッキングヒーター・ビルトイン食洗機・レンジフード単体。使えるとは言わない。</div></div>';
