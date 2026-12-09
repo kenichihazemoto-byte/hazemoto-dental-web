@@ -28,6 +28,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:1px
 input,textarea,select{font-size:17px;padding:10px;border:1px solid #90a4ae;border-radius:8px;width:100%;margin:4px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row label{font-size:15px}
 .cart{position:sticky;bottom:0;background:#fff;border-top:3px solid #00695c;padding:10px 16px;box-shadow:0 -2px 8px #0002}
+.hojo{background:#fff9c4;border:2px solid #f9a825;border-radius:12px;padding:10px 12px;margin:10px 0}.hojo h3{margin:0 0 6px;font-size:18px;color:#7a5b00}
+.hojo.old{background:#ffebee;border-color:#c62828}.hojo.old h3{color:#b71c1c}.hojo.none{background:#eceff1;border-color:#90a4ae;font-size:15px}
+.hojo .warn,.step .warn{background:#c62828;color:#fff;padding:8px;border-radius:6px;font-weight:700;margin:6px 0;font-size:15px}
 .hide{display:none}
 @media print{header,.ban,.tabs,.cart .act,.noprint,#catalog{display:none!important}body{background:#fff}.cart{position:static;box-shadow:none}}
 </style></head><body>
@@ -66,12 +69,48 @@ initAuth();
 var D=null;
 var CATS=[["tenken","点検・出張","行く費用・点検"],["tema","手間だけの小工事","部材なし・調整"],["buzai","部材ありの小工事","戸車・丁番・網戸など"],["setsubi","設備の入替","エコキュート・給湯器・IH・食洗機"]];
 var state={tab:1,cat:null,item:null,vi:null,qty:1,cart:[],keihi:true,mark:true};
+var HOJO={checked:"2026-12-09",
+ say:"国の補助金が使える場合があります。ただ、補助金は国の年度予算で決まり、予算が無くなり次第終わりますので、一年中使えるとは限りません。使えるかどうかは、お見積りのときに担当者が確かめてお伝えします。",
+ schemes:{
+  kyuto:{short:"給湯省エネ2026",name:"給湯省エネ2026事業（経済産業省）",target:"エコキュート／ハイブリッド給湯機／エネファーム",
+   amount:"エコキュート 基本7万円／台（性能加算の機種は+3万円で計10万円）。ハイブリッド給湯機 10万円（加算+2万円）。エネファーム 17万円。電気温水器・蓄熱暖房機を撤去すると加算あり",
+   status:"予算消化率66%（12/9 0時時点）。予算上限に達し次第終了。交付申請の予約は11/16で終了、申請は12/31までの見込み（民間情報。公式TOPに日付の記載なし）",
+   note:"申請は登録事業者が行う（お客様本人は申請できない）",url:"https://kyutou-shoene2026.meti.go.jp/"},
+  mirai:{short:"みらいエコ住宅2026",name:"みらいエコ住宅2026事業（国土交通省・リフォーム）",target:"節水型トイレ／高断熱浴槽／節湯水栓 など",
+   amount:"節水型トイレ 34,500円（掃除しやすい機能付き）／31,500円、高断熱浴槽 48,000円、節湯水栓 9,000円",
+   status:"予算消化率20%（12/9時点）。小さな工事1つだけだと対象外のことがある（合計額に下限あり）。登録された型番の製品に限る",
+   note:"",url:"https://mirai-eco2026.mlit.go.jp/reform/point3-2.html"},
+  mado:{short:"先進的窓リノベ2026",name:"先進的窓リノベ2026事業（内窓・窓交換）",target:"内窓の設置／窓の交換",
+   amount:"窓の大きさ・性能で変わる → 担当へ回す",status:"予算消化率43%（12/9時点）",note:"",url:"https://jutaku-shoene2026.meti.go.jp/"}
+ },
+ items:{E1:{s:["kyuto"],t:"エコキュートは対象。性能加算の有無は機種で決まる"},E7:{s:["mirai"],t:"節湯水栓の対象になる型番のときだけ。小さな工事1つだけだと対象外のことがある"}},
+ none:{E2:"ガス給湯器（従来型）",E3:"IHクッキングヒーター",E4:"ビルトイン食洗機",E5:"レンジフード（単体）"},
+ y2027:"2027年の制度は、12/9時点で未発表（概算要求の段階）。決まるまで「来年も使える」とは言わない。"};
+function hojoDate0(){var a=HOJO.checked.split("-");return new Date(+a[0],+a[1]-1,+a[2])}
+function hojoFy(d){return d.getMonth()>=3?d.getFullYear():d.getFullYear()-1}
+function hojoOld(){var c=hojoDate0(),n=new Date();n=new Date(n.getFullYear(),n.getMonth(),n.getDate());return Math.round((n-c)/86400000)>30||hojoFy(n)!=hojoFy(c)}
+function hojoDate(){var c=hojoDate0();return (c.getMonth()+1)+"月"+c.getDate()+"日"}
+function hojoWarn(){return '<div class="warn">補助金の情報が古い（'+hojoDate()+'確認）。お客様には「使える場合があるので担当が確認します」とだけ伝え、金額は言わない。</div>'}
+function hojoLink(u){return '<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>'}
+function hojoBox(id){var m=HOJO.items[id],old=hojoOld();
+ if(m){var h='<div class="hojo'+(old?' old':'')+'"><h3>補助金が使える場合があります</h3>'+(old?hojoWarn():'');
+  m.s.forEach(function(k){var s=HOJO.schemes[k];h+='<div class="kv"><b>制度</b>'+s.name+'<br>'+(old?'':'<b>目安額</b>'+s.amount+'<br><b>状況</b>'+s.status+'（'+hojoDate()+'確認）<br>'+(s.note?'<b>注意</b>'+s.note+'<br>':''))+'<b>出典</b>'+hojoLink(s.url)+'</div>'});
+  if(m.t)h+='<div class="kv"><b>この品目では</b>'+m.t+'</div>';
+  h+='<div class="say">電話での言い方：「'+HOJO.say+'」</div><div class="kv" style="font-size:13px">売価から補助金を引いた金額は言わない・約束しない。</div></div>';return h}
+ if(HOJO.none[id])return '<div class="hojo none"><b>補助金：</b>'+HOJO.none[id]+'は、補助金の対象として確認できていません（'+hojoDate()+'時点）。使えるとは言わない。</div>';
+ return ''}
+function hojoMemo(id){var m=HOJO.items[id];if(!m)return "";return "補助金："+m.s.map(function(k){return HOJO.schemes[k].short}).join("・")+"の対象の可能性（未確定・担当確認）"}
+function hojoList(){var old=hojoOld(),h='<div class="step"><h2>補助金の一覧（確認日 '+HOJO.checked+'）</h2>'+(old?hojoWarn():'')+'<div class="say">'+HOJO.say+'</div>';
+ Object.keys(HOJO.schemes).forEach(function(k){var s=HOJO.schemes[k];h+='<div class="hojo'+(old?' old':'')+'"><b>'+s.name+'</b><div class="kv"><b>対象</b>'+s.target+'<br>'+(old?'':'<b>目安額</b>'+s.amount+'<br><b>状況</b>'+s.status+'<br>')+'<b>確認日</b>'+HOJO.checked+'<br><b>出典</b>'+hojoLink(s.url)+(s.note&&!old?'<br><b>注意</b>'+s.note:'')+'</div></div>'});
+ h+='<div class="hojo'+(old?' old':'')+'"><b>2027年の制度</b><div class="kv">'+HOJO.y2027+'</div></div>';
+ h+='<div class="hojo none"><b>対象として確認できていないもの</b><div class="kv">ガス給湯器（従来型）・IHクッキングヒーター・ビルトイン食洗機・レンジフード単体。使えるとは言わない。</div></div>';
+ h+='<div class="kv" style="font-size:13px">売価から補助金を引いた金額は言わない・約束しない。補助金は国の年度予算で、年中出るとは限らない。</div></div>';return h}
 function yen(n){return n.toLocaleString("ja-JP")+"円"}
 function bd(s){return state.mark&&s?'<span class="badge b-'+s+'">'+s+'</span>':''}
 function price(v){return state.keihi?v.p:v.pn}
 function visitFee(){return state.keihi?D.visit.p:D.visit.pn}
 function $(id){return document.getElementById(id)}
-function tabs(){var t=[[1,"① その場で答える"],[2,"② 幅で答える"],[3,"③ 担当へ回す"]];
+function tabs(){var t=[[1,"① その場で答える"],[2,"② 幅で答える"],[3,"③ 担当へ回す"],[4,"④ 補助金の一覧"]];
  $("tabs").innerHTML=t.map(function(x){return '<button class="tab '+(state.tab==x[0]?'on':'')+'" onclick="setTab('+x[0]+')">'+x[1]+'</button>'}).join("")}
 function setTab(n){state.tab=n;state.cat=null;state.item=null;state.vi=null;render()}
 function render(){tabs();if(!D){return}var c=$("catalog"),d=$("detail");c.innerHTML="";d.innerHTML="";
@@ -84,6 +123,8 @@ function render(){tabs();if(!D){return}var c=$("catalog"),d=$("detail");c.innerH
   c.innerHTML='<div class="step"><h2>幅でお答えする（現地確認で確定）</h2>'+D.t2.map(function(t){
    var rng=t.lo==null?'<b>分からない（未調査）</b>':'<span class="price" style="font-size:24px">'+Math.round(t.lo/10000*10)/10+'〜'+Math.round(t.hi/10000*10)/10+'万円</span>';
    return '<div class="step"><b>'+t.name+'</b>（'+t.cond+'）'+bd(t.lo==null?'要確認':'案')+'<br>'+rng+' <small>税込・目安</small><div class="kv"><b>現地で変わる</b>'+t.genchi+'<br><b>言い方</b>「目安は'+(t.lo==null?'現地を見てから':Math.round(t.lo/10000*10)/10+'〜'+Math.round(t.hi/10000*10)/10+'万円')+'です。現地を確認して確定します」<br><b>回し先</b>'+t.to+'</div><button class="act sub" onclick="addMemo2(\''+t.id+'\')">見積メモに追加</button></div>'}).join("")+'</div>';
+ }else if(state.tab==4){
+  c.innerHTML=hojoList();
  }else{
   c.innerHTML='<div class="step"><h2>その場で答えない（担当へ回す）</h2>'+D.t3.map(function(t){return '<div class="step"><b>'+t.name+'</b><div class="kv"><b>理由</b>'+t.why+'<br><b>回し先（案）</b>'+t.to+'</div><div class="say">電話での言い方：'+t.say+'</div><button class="act sub" onclick="addMemo3(\''+t.id+'\')">見積メモに追加</button></div>'}).join("")+
   '<div class="step"><b>「他社の見積がある」「もっと安くならない？」と言われたら</b><div class="say">「担当から折り返します」と伝えて、メモに『相見積あり・他社金額』を書いて担当へ回す。パート画面には競合対策の値は出ません。</div></div></div>';
@@ -94,7 +135,7 @@ function pickItem(id){state.item=id;state.vi=null;state.qty=1;render()}
 function getItem(){return D.items.filter(function(i){return i.id==state.item})[0]}
 function renderItem(){var it=getItem(),h='<button class="back" onclick="pickItem(null)">← 戻る</button><div class="step"><h2>'+it.name+'：'+it.ask+'</h2>';
  it.v.forEach(function(v,i){h+='<button class="opt '+(state.vi===i?'sel':'')+'" onclick="pickV('+i+')">'+v.l+bd(v.st)+'<span style="float:right">'+yen(price(v))+'</span></button>'});
- h+='</div>';$("catalog").innerHTML=h;
+ h+='</div>'+hojoBox(it.id);$("catalog").innerHTML=h;
  if(state.vi!=null){var v=it.v[state.vi],unit=price(v),sub=unit*state.qty,x='<div class="step">';
   if(it.qty)x+='<div class="qty"><button onclick="chq(-1)">−</button><b style="font-size:26px">'+state.qty+it.unit+'</b><button onclick="chq(1)">＋</button></div>';
   x+='<div class="price">'+yen(sub)+' <small>税込'+(it.visit=="add"?'（作業費。点検・他の作業のついでならこの金額。この作業だけで伺うときは出張費'+yen(visitFee())+'を別に）':it.visit=="tenken"?'（出張込み）':'（訪問・撤去処分込み）')+'</small></div>'+bd(v.st)+' '+bd('案');
@@ -103,7 +144,7 @@ function renderItem(){var it=getItem(),h='<button class="back" onclick="pickItem
   x+='<button class="act" onclick="addCart()">見積メモに追加</button></div>';$("detail").innerHTML=x}else $("detail").innerHTML=""}
 function pickV(i){state.vi=i;renderItem();renderCart()}
 function chq(n){state.qty=Math.max(1,state.qty+n);renderItem()}
-function addCart(){var it=getItem(),v=it.v[state.vi];state.cart.push({k:1,name:it.name+'（'+v.l+'）',qty:state.qty,unit:it.unit,price:price(v),visit:it.visit,fuku:it.fuku,fukanai:it.fukanai,genchi:it.genchi,st:v.st});state.vi=null;state.item=null;state.cat=null;render()}
+function addCart(){var it=getItem(),v=it.v[state.vi];state.cart.push({k:1,name:it.name+'（'+v.l+'）',qty:state.qty,unit:it.unit,price:price(v),visit:it.visit,fuku:it.fuku,fukanai:it.fukanai,genchi:it.genchi,st:v.st,hojo:hojoMemo(it.id)});state.vi=null;state.item=null;state.cat=null;render()}
 function addMemo2(id){var t=D.t2.filter(function(x){return x.id==id})[0];state.cart.push({k:2,name:t.name+'（'+t.cond+'）',lo:t.lo,hi:t.hi,to:t.to,genchi:t.genchi});renderCart()}
 function addMemo3(id){var t=D.t3.filter(function(x){return x.id==id})[0];state.cart.push({k:3,name:t.name,to:t.to});renderCart()}
 function totals(){if(!D)return{fix:0,vf:0,total:0,lo:0,hi:0,any2:false,add:0,hasVisit:false};var add=0,hasVisit=false,fix=0,lo=0,hi=0,any2=false;
@@ -112,7 +153,7 @@ function totals(){if(!D)return{fix:0,vf:0,total:0,lo:0,hi:0,any2:false,add:0,has
  return{fix:fix,vf:vf,total:fix+vf,lo:lo,hi:hi,any2:any2,add:add,hasVisit:hasVisit}}
 function memoText(){var t=totals(),n=$("cn")?$("cn").value:"",p=$("cp")?$("cp").value:"",m=$("cm")?$("cm").value:"";
  var s="【見積メモ（案）】\nお客様名："+n+"\n電話："+p+"\n日付："+new Date().toISOString().slice(0,10)+"\n";
- state.cart.forEach(function(l){if(l.k==1)s+="・"+l.name+(l.qty>1?" ×"+l.qty+l.unit:"")+"　"+yen(l.price*l.qty)+"\n";
+ state.cart.forEach(function(l){if(l.k==1)s+="・"+l.name+(l.qty>1?" ×"+l.qty+l.unit:"")+"　"+yen(l.price*l.qty)+"\n"+(l.hojo?"　"+l.hojo+"\n":"");
   if(l.k==2)s+="・［幅］"+l.name+"　"+(l.lo==null?"分からない":yen(l.lo)+"〜"+yen(l.hi))+"（現地確認で確定／回し先："+l.to+"）\n";
   if(l.k==3)s+="・［回す］"+l.name+"　→"+l.to+"\n"});
  if(t.vf)s+="・出張費　"+yen(t.vf)+"（作業費"+yen(D.freeOver)+"以上で無料）\n";
@@ -125,7 +166,7 @@ function renderCart(){var t=totals(),h='<div class="noprint"><b>見積メモ</b>
 function del(i){state.cart.splice(i,1);renderCart()}
 function copyMemo(){var s=memoText();(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(function(){alert("コピーしました")},function(){var a=document.createElement("textarea");a.value=s;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();alert("コピーしました")})}
 function csv(){var r=[["お客様名",$("cn").value],["電話",$("cp").value],["区分","内容","数量","金額(税込)","備考"]];
- state.cart.forEach(function(l){r.push(l.k==1?["即答",l.name,l.qty,l.price*l.qty,""]:l.k==2?["幅",l.name,"",(l.lo==null?"分からない":l.lo+"〜"+l.hi),l.to]:["回す",l.name,"","",l.to])});
+ state.cart.forEach(function(l){r.push(l.k==1?["即答",l.name,l.qty,l.price*l.qty,l.hojo||""]:l.k==2?["幅",l.name,"",(l.lo==null?"分からない":l.lo+"〜"+l.hi),l.to]:["回す",l.name,"","",l.to])});
  var t=totals();if(t.vf)r.push(["出張費","",1,t.vf,""]);r.push(["合計","","",t.total,"案"]);
  var s="﻿"+r.map(function(x){return x.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n");
  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s],{type:"text/csv"}));a.download="見積メモ.csv";a.click()}
