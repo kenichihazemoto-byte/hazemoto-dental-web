@@ -23,6 +23,7 @@ input.price{width:110px;text-align:right;padding:3px 6px;font-variant-numeric:ta
 input.price.dirty{border-color:#dd8b1a;background:#fff8e8}
 .warn{background:#fff2cc;border:1px solid #dd8b1a;color:#7f6000;font-size:12px;padding:8px 10px;border-radius:6px;margin:8px 0}
 .ro{background:#f0f2f5}
+body:not(.genka) .gk{display:none!important}body.genka .gkn{display:none!important}
 </style></head><body>
 <div id="loginOverlay" style="position:fixed;inset:0;background:#1f4e78;display:none;align-items:center;justify-content:center;z-index:1000">
   <div style="background:#fff;border-radius:12px;padding:28px;width:340px;max-width:90%">
@@ -43,12 +44,13 @@ input.price.dirty{border-color:#dd8b1a;background:#fff8e8}
     <input id="fSearch" placeholder="名称で絞り込み" oninput="render()" style="width:180px">
     <span style="flex:1"></span>
     <span id="dirtyCount" class="note"></span>
-    <input id="fNote" placeholder="改定理由（例：松尾板金 実見積2026-08）" title="保存時に履歴へ残ります" style="width:230px">
+    <input id="fNote" placeholder="改定理由（保存時に記録）" title="保存時に履歴へ残ります" style="width:230px">
     <button class="save" id="saveBtn" onclick="saveAll()" disabled>💾 変更を保存</button>
     <button id="histBtn" onclick="toggleHistory()" style="background:#5a6b7c">📜 改定履歴</button>
     <span id="status" class="note"></span>
   </div>
-  <div class="note" style="margin:6px 0">※<b>売単価</b>と<b>実原価</b>を直接改定できます。実原価を入れると<b>粗利率が実額で算出</b>されます（未登録なら売価×(1−工種粗利率)の逆算）。<b>市場比</b>は市場単価との差で、緑=±15%以内／橙=±40%以内／赤=それ以上。「⇐反映」で市場単価を売単価に入れられます。変更は黄色く表示され「保存」で確定（履歴に残ります）。</div>
+  <div class="note gkn" style="margin:6px 0"><b>実原価と粗利率は、社長と社長が決めた担当者だけが見られます。</b><br>※<b>市場比</b>は市場単価との差で、緑=±15%以内／橙=±40%以内／赤=それ以上。</div>
+  <div class="note gk" style="margin:6px 0">※<b>売単価</b>と<b>実原価</b>を直接改定できます。実原価を入れると<b>粗利率が実額で算出</b>されます（未登録なら売価×(1−工種粗利率)の逆算）。<b>市場比</b>は市場単価との差で、緑=±15%以内／橙=±40%以内／赤=それ以上。「⇐反映」で市場単価を売単価に入れられます。変更は黄色く表示され「保存」で確定（履歴に残ります）。</div>
   <div id="list"></div>
   <div id="surbox"></div>
   <div id="histbox"></div>
@@ -61,6 +63,13 @@ const sbAuth=window.supabase.createClient(SB_URL,PUB_KEY);
 let AUTHTOKEN=PUB_KEY;
 var DATA={items:[],cats:[],options:[],surcharges:[],isAdmin:false};
 var DIRTY={}, DIRTY_SUR={}, DIRTY_COST={};
+// 原価・粗利率を出すかは、サーバの返事の genka だけで決める（返事に無ければ出さない）
+let GENKA=false;
+function applyRole(d){GENKA=!!d&&d.genka===true;document.body.classList.toggle('genka',GENKA);}
+const NG=/原価|粗利|仕入|掛率|掛け率|利益|実行予算|実勢|実単価|実績単価|見積単価|実見積|原\s*[0-9０-９¥￥]/;
+function freeText(s){s=String(s==null?'':s);return (!GENKA&&NG.test(s))?'':s;}
+function nameText(s){s=String(s==null?'':s);if(GENKA)return s;s=s.replace(/[（(][^（）()]*[）)]/g,function(m){return NG.test(m)?'':m;});return NG.test(s)?'（名称は非表示）':s;}
+const LOG_FIELDS=['sell_unit_price','単価合計','name','qty_expr','pct'];
 const yen=n=>Number(n||0).toLocaleString('ja-JP');
 function api(){return {'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'};}
 async function initAuth(){var s=(await sbAuth.auth.getSession()).data.session;
@@ -75,8 +84,8 @@ async function doLogout(){await sbAuth.auth.signOut();location.reload();}
 async function load(){var st=document.getElementById('status');st.textContent='読込中…';DIRTY={};DIRTY_SUR={};DIRTY_COST={};
   try{var r=await fetch(SB_URL+'/functions/v1/master',{method:'POST',headers:api(),body:JSON.stringify({action:'list'})});
     var d=await r.json();if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));
-    DATA=d;buildMkt();st.textContent='';
-    document.getElementById('adminNote').innerHTML=d.isAdmin?'<div class="warn">✅ 管理者モード（櫨本代表）：単価を改定して保存できます。</div>':'<div class="warn">👀 閲覧のみ：単価の改定・保存は<b>管理者（櫨本代表 ken@hazemoto-k.co.jp）</b>のログイン時のみ可能です。</div>';
+    applyRole(d);DATA=d;buildMkt();st.textContent='';
+    document.getElementById('adminNote').innerHTML=d.isAdmin?'<div class="warn">✅ 管理者モード：単価を改定して保存できます。</div>':'<div class="warn">👀 閲覧のみ：単価の改定・保存は<b>管理者</b>のログイン時のみ可能です。</div>';
     render();renderSur();updateDirty();
   }catch(e){st.textContent='⚠ '+e.message;}}
 function render(){var use=document.getElementById('fUse').value;var q=(document.getElementById('fSearch').value||'').trim();
@@ -85,27 +94,28 @@ function render(){var use=document.getElementById('fUse').value;var q=(document.
   cats.forEach(function(c){
     var its=DATA.items.filter(function(i){return i.use_type===use&&i.cat===c.cat&&(!q||(i.name||'').indexOf(q)>=0);});
     if(!its.length)return;
-    h+='<div class="catbox"><div class="cathead">'+c.cat+'　'+c.title+'</div><table><thead><tr><th>名称</th><th>単位</th><th class="r">売単価(税抜)</th><th class="r">実原価</th><th class="r">粗利率</th><th class="r">市場単価</th><th class="r">市場比</th><th>根拠</th></tr></thead><tbody>';
+    h+='<div class="catbox"><div class="cathead">'+c.cat+'　'+nameText(c.title)+'</div><table><thead><tr><th>名称</th><th>単位</th><th class="r">売単価(税抜)</th>'+(GENKA?'<th class="r">実原価</th><th class="r">粗利率</th>':'')+'<th class="r">市場単価</th><th class="r">市場比</th>'+(GENKA?'<th>根拠</th>':'')+'</tr></thead><tbody>';
     its.forEach(function(i){var v=(DIRTY[i.id]!=null)?DIRTY[i.id]:i.sell_unit_price;
       var cv=(DIRTY_COST[i.id]!=null)?DIRTY_COST[i.id]:i.cost_unit_price;
       var mg=(cv!=null&&v>0)?Math.round(1000*(v-cv)/v)/10:null;
       var mk=MKTBY[i.market_id];
       var gap=(mk&&mk.market_unit_price>0)?Math.round(1000*(v-mk.market_unit_price)/mk.market_unit_price)/10:null;
       var gc=(gap==null)?'#888':(Math.abs(gap)<=15?'#2f8f5b':(Math.abs(gap)<=40?'#dd8b1a':'#c00000'));
-      h+='<tr><td>'+i.name+(i.spec?'<br><span style="color:#aaa;font-size:10px">'+i.spec+'</span>':'')+'</td><td>'+(i.unit||'')+'</td>'
+      var spec=freeText(i.spec);
+      h+='<tr><td>'+nameText(i.name)+(spec?'<br><span style="color:#aaa;font-size:10px">'+spec+'</span>':'')+'</td><td>'+(i.unit||'')+'</td>'
         +'<td class="r"><input class="price'+(DIRTY[i.id]!=null?' dirty':'')+'" type="number" value="'+v+'" data-id="'+i.id+'" '+(DATA.isAdmin?'':'disabled')+' oninput="onPrice(this)"></td>'
-        +'<td class="r"><input class="price'+(DIRTY_COST[i.id]!=null?' dirty':'')+'" type="number" value="'+(cv==null?'':cv)+'" placeholder="未登録" data-cost="'+i.id+'" title="'+(i.cost_source||'協力業者の実見積を入れると粗利率が実額で出ます')+'" '+(DATA.isAdmin?'':'disabled')+' oninput="onCost(this)" style="width:100px"></td>'
-        +'<td class="r" style="font-weight:700;color:'+(mg==null?'#bbb':(mg>=25?'#2f8f5b':(mg>=15?'#dd8b1a':'#c00000')))+'">'+(mg==null?'—':mg+'%')+'</td>'
+        +(!GENKA?'':'<td class="r"><input class="price'+(DIRTY_COST[i.id]!=null?' dirty':'')+'" type="number" value="'+(cv==null?'':cv)+'" placeholder="未登録" data-cost="'+i.id+'" title="'+(i.cost_source||'協力業者の実見積を入れると粗利率が実額で出ます')+'" '+(DATA.isAdmin?'':'disabled')+' oninput="onCost(this)" style="width:100px"></td>'
+        +'<td class="r" style="font-weight:700;color:'+(mg==null?'#bbb':(mg>=25?'#2f8f5b':(mg>=15?'#dd8b1a':'#c00000')))+'">'+(mg==null?'—':mg+'%')+'</td>')
         +'<td class="r" style="color:#666">'+(mk?yen(mk.market_unit_price):'—')+'</td>'
         +'<td class="r" style="color:'+gc+';font-weight:600">'+(gap==null?'—':((gap>0?'+':'')+gap+'%'+(DATA.isAdmin?' <a href="#" onclick="applyMarket(\''+i.id+'\','+mk.market_unit_price+');return false" title="市場単価を売単価に反映" style="font-size:10px">⇐反映</a>':'')))+'</td>'
-        +'<td style="color:#888;font-size:11px">'+(i.genkyo||'')+'</td></tr>';});
+        +(GENKA?'<td style="color:#888;font-size:11px">'+(i.genkyo||'')+'</td>':'')+'</tr>';});
     h+='</tbody></table></div>';
   });
   // オプション
   var ops=DATA.options.filter(function(o){return o.use_type===use&&(!q||(o.name||'').indexOf(q)>=0);});
-  if(ops.length){h+='<div class="catbox"><div class="cathead">高級仕様オプション</div><table><thead><tr><th>名称</th><th>単位</th><th class="r">単価(税抜)</th><th>数量根拠</th></tr></thead><tbody>';
+  if(ops.length){h+='<div class="catbox"><div class="cathead">高級仕様オプション</div><table><thead><tr><th>名称</th><th>単位</th><th class="r">単価(税抜)</th>'+(GENKA?'<th>数量根拠</th>':'')+'</tr></thead><tbody>';
     ops.forEach(function(o){var v=(DIRTY['op_'+o.id]!=null)?DIRTY['op_'+o.id]:o.sell_unit_price;
-      h+='<tr><td>'+o.name+'</td><td>'+(o.unit||'')+'</td><td class="r"><input class="price'+(DIRTY['op_'+o.id]!=null?' dirty':'')+'" type="number" value="'+v+'" data-op="'+o.id+'" '+(DATA.isAdmin?'':'disabled')+' oninput="onPrice(this)"></td><td style="color:#888;font-size:11px">'+(o.genkyo||'')+'</td></tr>';});
+      h+='<tr><td>'+nameText(o.name)+'</td><td>'+(o.unit||'')+'</td><td class="r"><input class="price'+(DIRTY['op_'+o.id]!=null?' dirty':'')+'" type="number" value="'+v+'" data-op="'+o.id+'" '+(DATA.isAdmin?'':'disabled')+' oninput="onPrice(this)"></td>'+(GENKA?'<td style="color:#888;font-size:11px">'+(o.genkyo||'')+'</td>':'')+'</tr>';});
     h+='</tbody></table></div>';}
   box.innerHTML=h||'<div class="note">該当なし</div>';
 }
@@ -114,12 +124,12 @@ function renderSur(){var use=document.getElementById('fUse').value;
   if(!s.length){document.getElementById('surbox').innerHTML='';return;}
   var h='<div class="catbox"><div class="cathead">資材高騰 改定率（2026年10月・工種別 ％）</div><table><thead><tr><th>工種</th><th class="r">上乗せ％</th><th>備考</th></tr></thead><tbody>';
   s.forEach(function(x){var v=(DIRTY_SUR[x.id]!=null)?DIRTY_SUR[x.id]:x.pct;
-    h+='<tr><td>'+x.cat+'</td><td class="r"><input class="price'+(DIRTY_SUR[x.id]!=null?' dirty':'')+'" type="number" step="0.5" value="'+v+'" data-sur="'+x.id+'" '+(DATA.isAdmin?'':'disabled')+' oninput="onSur(this)"></td><td style="color:#888;font-size:11px">'+(x.note||'')+'</td></tr>';});
+    h+='<tr><td>'+x.cat+'</td><td class="r"><input class="price'+(DIRTY_SUR[x.id]!=null?' dirty':'')+'" type="number" step="0.5" value="'+v+'" data-sur="'+x.id+'" '+(DATA.isAdmin?'':'disabled')+' oninput="onSur(this)"></td><td style="color:#888;font-size:11px">'+freeText(x.note)+'</td></tr>';});
   h+='</tbody></table></div>';document.getElementById('surbox').innerHTML=h;
 }
 var MKTBY={};
 function buildMkt(){MKTBY={};(DATA.markets||[]).forEach(function(m){var p=MKTBY[m.id];if(!p||String(m.surveyed_at)>String(p.surveyed_at))MKTBY[m.id]=m;});}
-function onCost(el){var id=el.getAttribute('data-cost');var t=el.value.trim();
+function onCost(el){if(!GENKA)return;var id=el.getAttribute('data-cost');var t=el.value.trim();
   DIRTY_COST[id]=(t==='')?null:parseFloat(t);el.classList.add('dirty');updateDirty();render();}
 function applyMarket(id,v){DIRTY[id]=v;render();updateDirty();
   document.getElementById('status').textContent='市場単価を売単価に入れました（保存で確定）';}
@@ -134,7 +144,7 @@ async function saveAll(){var st=document.getElementById('status');st.textContent
   var items=[],options=[],surcharges=[];
   var byId={};
   Object.keys(DIRTY).forEach(function(k){if(k.indexOf('op_')===0)options.push({id:k.slice(3),sell_unit_price:DIRTY[k]});else{byId[k]=byId[k]||{id:k};byId[k].sell_unit_price=DIRTY[k];}});
-  Object.keys(DIRTY_COST).forEach(function(k){byId[k]=byId[k]||{id:k};byId[k].cost_unit_price=DIRTY_COST[k];byId[k].cost_source='社長改定 '+new Date().toISOString().slice(0,10);});
+  if(GENKA)Object.keys(DIRTY_COST).forEach(function(k){byId[k]=byId[k]||{id:k};byId[k].cost_unit_price=DIRTY_COST[k];byId[k].cost_source='社長改定 '+new Date().toISOString().slice(0,10);});
   Object.keys(byId).forEach(function(k){items.push(byId[k]);});
   Object.keys(DIRTY_SUR).forEach(function(k){surcharges.push({id:k,pct:DIRTY_SUR[k]});});
   try{var r=await fetch(SB_URL+'/functions/v1/master',{method:'POST',headers:api(),body:JSON.stringify({action:'save',items:items,options:options,surcharges:surcharges,note:(document.getElementById('fNote').value||'').trim()})});
@@ -147,16 +157,17 @@ async function loadHistory(){var box=document.getElementById('histbox');box.inne
   try{var r=await fetch(SB_URL+'/functions/v1/master',{method:'POST',headers:api(),body:JSON.stringify({action:'history',limit:300})});
     var d=await r.json();if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));
     var use=document.getElementById('fUse').value;
-    var rows=(d.logs||[]).filter(function(x){return !x.use_type||x.use_type===use;});
+    var full=GENKA&&d.genka===true;
+    var rows=(d.logs||[]).filter(function(x){return (!x.use_type||x.use_type===use)&&(full||LOG_FIELDS.indexOf(x.field)>=0);});
     if(!rows.length){box.innerHTML='<div class="catbox"><div class="cathead">📜 改定履歴</div><div class="note" style="padding:10px">この用途の履歴はまだありません。</div></div>';return;}
-    var h='<div class="catbox"><div class="cathead">📜 改定履歴（新しい順・最大300件）</div><table><thead><tr><th>日時</th><th>実施者</th><th>工種</th><th>対象</th><th>項目</th><th class="r">旧</th><th class="r">新</th><th>理由</th></tr></thead><tbody>';
+    var h='<div class="catbox"><div class="cathead">📜 改定履歴（新しい順・最大300件）</div><table><thead><tr><th>日時</th><th>実施者</th><th>工種</th><th>対象</th><th>項目</th><th class="r">旧</th><th class="r">新</th>'+(full?'<th>理由</th>':'')+'</tr></thead><tbody>';
     rows.forEach(function(x){
       var dt=(x.changed_at||'').replace('T',' ').slice(5,16);
-      var ov=x.old_value||'',nv=x.new_value||'';
+      var ov=x.old_value||'',nv=x.new_value||'';if(!full){ov=x.field==='name'?nameText(ov):freeText(ov);nv=x.field==='name'?nameText(nv):freeText(nv);}
       var num=(x.field==='sell_unit_price'||x.field==='単価合計');
-      h+='<tr><td style="white-space:nowrap">'+dt+'</td><td style="font-size:11px">'+(x.changed_by||'')+'</td><td>'+(x.cat||'')+'</td><td>'+(x.name||'')+'</td><td style="font-size:11px">'+(x.field||'')+'</td>'
+      h+='<tr><td style="white-space:nowrap">'+dt+'</td><td style="font-size:11px">'+(x.changed_by||'')+'</td><td>'+(x.cat||'')+'</td><td>'+nameText(x.name)+'</td><td style="font-size:11px">'+(x.field||'')+'</td>'
         +'<td class="r" style="color:#888">'+(num?yen(ov):ov)+'</td><td class="r" style="font-weight:700">'+(num?yen(nv):nv)+'</td>'
-        +'<td style="color:#888;font-size:11px">'+(x.note||'')+'</td></tr>';});
+        +(full?'<td style="color:#888;font-size:11px">'+(x.note||'')+'</td>':'')+'</tr>';});
     h+='</tbody></table></div>';box.innerHTML=h;
   }catch(e){box.innerHTML='<div class="warn">⚠ 履歴の取得に失敗: '+e.message+'</div>';}}
 initAuth();

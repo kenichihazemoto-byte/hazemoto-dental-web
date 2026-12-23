@@ -33,6 +33,7 @@ button.sec{background:#6b7a90}button:hover{opacity:.9}
 .savebox textarea{width:100%;height:42px;border:1px solid var(--line);border-radius:6px;padding:7px;font-size:13px;margin-top:2px}
 .savebox button{background:#1f7a4d}.savebox .safe{color:#375623;font-weight:700}
 .status{font-size:11px;color:#888}
+body:not(.genka) .gk{display:none!important}body.genka .gkn{display:none!important}
 </style></head><body>
 <div id="loginOverlay" style="position:fixed;inset:0;background:#1f4e78;display:none;align-items:center;justify-content:center;z-index:1000">
   <div style="background:#fff;border-radius:12px;padding:28px;width:340px;max-width:90%">
@@ -86,11 +87,12 @@ button.sec{background:#6b7a90}button:hover{opacity:.9}
    <div><label>天カセ 共用系(台)</label><input type="number" id="ac_k" value="8"></div>
   </div>
   <div class="grid" style="margin-top:8px">
-   <div><label>全体粗利率(空欄=工種別)</label><input type="number" id="gmargin" step="0.01" placeholder="小数で入力"></div>
-   <div><label>現場管理費率(対直接)</label><input type="number" id="genba" value="" step="0.01"></div>
-   <div><label>一般管理費率(対直接)</label><input type="number" id="ippan" value="" step="0.01"></div>
+   <div class="gk"><label>全体粗利率(空欄=工種別)</label><input type="number" id="gmargin" step="0.01" placeholder="小数で入力"></div>
+   <div><label>現場管理費率(対直接)</label><input type="number" id="genba" value="" step="0.01" readonly></div>
+   <div><label>一般管理費率(対直接)</label><input type="number" id="ippan" value="" step="0.01" readonly></div>
    <div><label>設計・確認(テナント)</label><input type="number" id="sekkei" value="0" step="10000"></div>
   </div>
+  <div class="note gkn">現場管理費率・一般管理費率は既定の率で計算します。変えられるのは、社長と社長が決めた担当者だけです。</div>
   <div style="margin-top:8px"><label>仕様グレード係数（テナント高仕様の補正）</label>
    <select id="specf" onchange="run()"><option value="1.00">標準 ×1.00</option><option value="1.10">中上位 ×1.10</option><option value="1.17">高仕様 ×1.17</option><option value="1.30">最高級 ×1.30</option></select></div>
   <div id="demoWrap" style="margin-top:8px"><label>解体工事の有無（テナント内装：現況区分）</label>
@@ -99,7 +101,7 @@ button.sec{background:#6b7a90}button:hover{opacity:.9}
   <div style="margin-top:8px"><label>資材高騰対応（2026年 建材・サッシ値上げ）</label><br>
    <select id="matrev" onchange="run()" style="max-width:100%"><option value="">なし（据え置き）</option><option value="2026oct">2026年10月改定（研究値・工種別）</option></select>
    　＋手動 <input type="number" id="matup" value="0" step="0.5" min="0" style="width:56px" onchange="run()"> ％
-   <div class="note">※プリセット＝各社公表値から<b>工種別に上乗せ</b>（サッシ+12／ボード+14／木工+10／内装+10%等）。手動％は材料系工種への追加一律上乗せ。原価も同率で上がり<b>粗利率は維持</b>。研究値のため正式通知が出たら微調整可（DBで即修正）。</div></div>
+   <div class="note">※プリセット＝各社公表値から<b>工種別に上乗せ</b>（サッシ+12／ボード+14／木工+10／内装+10%等）。手動％は材料系工種への追加一律上乗せ。<span class="gk">原価も同率で上がり<b>粗利率は維持</b>。</span>研究値のため正式通知が出たら微調整可（DBで即修正）。</div></div>
   <h2 style="margin-top:16px">⚡ 電気容量チェック（初期確認・価格反映）</h2>
   <div class="note" style="margin-bottom:6px">電気容量は最大の変動要因。医療機器から負荷を計算し、主幹A・幹線・動力盤・容量不足を確認して価格に反映します。</div>
   <div class="grid">
@@ -128,8 +130,9 @@ button.sec{background:#6b7a90}button:hover{opacity:.9}
 </div>
 <div class="right panel">
   <div class="big"><div class="lbl">御見積金額（税込・概算）</div><div class="amt" id="incl">-</div>
-   <div class="row"><span>税抜 <b id="excl">-</b></span><span>坪単価 <b id="tsuboUnit">-</b></span><span>粗利率 <b id="margin">-</b></span></div><div id="specBadge"></div></div>
+   <div class="row"><span>税抜 <b id="excl">-</b></span><span>坪単価 <b id="tsuboUnit">-</b></span><span class="gk">粗利率 <b id="margin">-</b></span></div><div id="specBadge"></div></div>
   <div id="valid"></div>
+  <div id="rateNote" style="display:none;margin:6px 0;border:1px solid #e6c67a;background:#fff8e8;border-radius:8px;padding:7px 10px;font-size:12px;color:#8a5a00"></div>
   <div id="diag"></div>
   <details id="salesWrap" style="margin:8px 0;border:1px solid #cdd8e6;border-radius:8px;background:#fff" open>
    <summary style="cursor:pointer;padding:9px 12px;font-size:13px;font-weight:700;color:#1f4e78;background:#eef3f8;border-radius:8px">🧭 営業サポート（計上漏れ防止・リスク開示・ヒアリング）</summary>
@@ -155,7 +158,7 @@ button.sec{background:#6b7a90}button:hover{opacity:.9}
    <div class="note">※保存されるのは <b>売価・面積・パラメータ・前提・精度</b> のみ。<span class="safe">原価・粗利率は送信しません</span>。案件種別も自動記録。</div>
   </div>
   <h2>工種別内訳</h2>
-  <div style="margin-bottom:6px"><button onclick="enterEdit()">✏️ 明細編集</button><button class="sec" onclick="exitEdit()">🔄 パラメータ計算に戻す</button><button class="sec" onclick="makeProposal()">🖨 提出(表紙・工種別)</button><button class="sec" onclick="makeProposalDetail()">🖨 提出(小明細版)</button><button class="sec" onclick="makeBudgetCompare()">📊 実行予算 vs 提出(社内)</button></div>
+  <div style="margin-bottom:6px"><button onclick="enterEdit()">✏️ 明細編集</button><button class="sec" onclick="exitEdit()">🔄 パラメータ計算に戻す</button><button class="sec" onclick="makeProposal()">🖨 提出(表紙・工種別)</button><button class="sec" onclick="makeProposalDetail()">🖨 提出(小明細版)</button><button class="sec gk" onclick="makeBudgetCompare()">📊 実行予算 vs 提出(社内)</button></div>
   <div style="margin-bottom:8px;font-size:12px;background:#f4f6f9;border-radius:6px;padding:7px 9px;line-height:2">
    🖨 提出フォーム設定：
    <label>工事名 <input id="proj_name" placeholder="（空欄=自動）例）○○院 内装工事 一式" style="width:230px;padding:2px 5px;border:1px solid var(--line);border-radius:4px"></label>
@@ -163,7 +166,7 @@ button.sec{background:#6b7a90}button:hover{opacity:.9}
    <label>見積有効期間 <select id="exp_days" style="padding:2px 4px"><option value="14">2週間</option><option value="30" selected>30日</option><option value="60">60日</option><option value="90">90日</option><option value="180">6ヶ月</option></select></label>
    <label>印刷向き <select id="print_orient" style="padding:2px 4px"><option value="landscape">横（A4横）</option><option value="portrait">縦（A4縦）</option></select></label></div>
   <div id="editWrap" style="display:none;overflow-x:auto"></div>
-  <table id="tbl"><thead><tr><th class="l">工種</th><th>売金額(税抜)</th><th>構成比</th><th>粗利率</th></tr></thead><tbody></tbody></table>
+  <table id="tbl"><thead><tr><th class="l">工種</th><th>売金額(税抜)</th><th>構成比</th><th class="gk">粗利率</th></tr></thead><tbody></tbody></table>
 </div>
 </div>
 <script>
@@ -193,10 +196,23 @@ var LOADED_ID=null, QUOTE_NO='';
 let EDIT=false, ELINES=[], EMETA={};
 // 管理費率の既定値・目標の粗利率・諸経費率の目安は、この画面に書かない。ログイン後に estimate の返事から受け取る（2026-12-22）
 let RATE_WAIT=true;
-function fillRates(d){if(!RATE_WAIT||!d||d.useType!==PT[CUR].usetype)return;RATE_WAIT=false;
-  [['genba',d.genbaR],['ippan',d.ippanR]].forEach(function(x){var el=document.getElementById(x[0]);if(el.value===''&&x[1]!=null)el.value=x[1];});}
+// 原価・粗利率を見てよいかは、サーバの返事の genka だけで決める（返事が無い・古いサーバは「見せない」）
+let GENKA=false, SAVEDRATE=null;
+function applyRole(d){GENKA=!!d&&d.genka===true;document.body.classList.toggle('genka',GENKA);
+  ['genba','ippan'].forEach(function(id){document.getElementById(id).readOnly=!GENKA;});
+  if(!GENKA)document.getElementById('gmargin').value='';}
+function fillRates(d){if(!d||d.useType!==PT[CUR].usetype)return;if(GENKA&&!RATE_WAIT)return;RATE_WAIT=false;
+  [['genba',d.genbaR],['ippan',d.ippanR]].forEach(function(x){var el=document.getElementById(x[0]);if((!GENKA||el.value==='')&&x[1]!=null)el.value=x[1];});}
+// 保存した概算の管理費率が既定と違うとき、黙って違う金額を出さない
+function rateNote(d){var box=document.getElementById('rateNote'),s=SAVEDRATE;
+  var diff=!GENKA&&!!s&&!!d&&((s.genbaR!=null&&Number(s.genbaR)!==Number(d.genbaR))||(s.ippanR!=null&&Number(s.ippanR)!==Number(d.ippanR)));
+  box.style.display=diff?'block':'none';
+  box.textContent=!diff?'':(EDIT?'この金額は、保存したときの管理費率のままです。「パラメータ計算に戻す」を押すと既定の率になり、金額が変わります。':'保存したときと管理費率が違うため、保存時の金額とは変わります（いまは既定の率で計算しています）。')
+    +'管理費率を変えられるのは、社長と社長が決めた担当者だけです。';}
+// 保存する明細の数量根拠から、原価の書き込みがある行を落とす
+function safeNote(s){s=s||'';return /原価|粗利|仕入|掛率|掛け率|利益|実行予算|実勢|実単価|実績単価|見積単価|実見積|原\s*[0-9０-９¥￥]/.test(s)?'':s;}
 async function fetchRates(){var r=await fetch(FN,{method:'POST',headers:{'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(reqBody())});
-  var d=await r.json();if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));fillRates(d);return {genbaR:d.genbaR,ippanR:d.ippanR};}
+  var d=await r.json();if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));applyRole(d);fillRates(d);return {genbaR:d.genbaR,ippanR:d.ippanR};}
 const num=id=>parseFloat(document.getElementById(id).value)||0;
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
 const man=n=>(n/10000).toFixed(1)+'万';
@@ -220,7 +236,7 @@ async function run(){if(EDIT)return;const st=document.getElementById('status');s
     const r=await fetch(FN,{method:'POST',headers:{'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(reqBody())});
     if(!r.ok)throw new Error('HTTP '+r.status);
     const d=await r.json();if(d.error)throw new Error(d.error);
-    fillRates(d);LAST=d;render(d);st.textContent='';
+    applyRole(d);fillRates(d);LAST=d;render(d);st.textContent='';
   }catch(e){st.textContent='⚠ '+e.message;}}
 function debounce(){clearTimeout(timer);timer=setTimeout(run,300);}
 
@@ -228,7 +244,8 @@ function render(d){
   document.getElementById('incl').textContent=yen(d.incl);
   document.getElementById('excl').textContent=yen(d.work);
   document.getElementById('tsuboUnit').textContent=d.tsuboUnitMan?man(d.tsuboUnitMan*10000)+'/坪':'-';
-  document.getElementById('margin').textContent=(d.margin*100).toFixed(1)+'%';
+  document.getElementById('margin').textContent=GENKA?(d.margin*100).toFixed(1)+'%':'-';
+  rateNote(d);
   const sf=d.specFactor;const sb=document.getElementById('specBadge');const on=(sf&&sf!==1);
   sb.textContent=on?('仕様グレード ×'+sf.toFixed(2)+' 適用中'):'';sb.style.display=on?'inline-block':'none';
   // options
@@ -236,21 +253,21 @@ function render(d){
   // table
   const tb=document.querySelector('#tbl tbody');tb.innerHTML='';
   d.rows.forEach(r=>{const tr=document.createElement('tr');
-    tr.innerHTML='<td class="l">'+r.cat+' '+r.title+'</td><td>'+yen(r.sell)+'</td><td>'+(r.pct*100).toFixed(1)+'%</td><td>'+(r.margin*100).toFixed(0)+'%</td>';tb.appendChild(tr);});
+    tr.innerHTML='<td class="l">'+r.cat+' '+r.title+'</td><td>'+yen(r.sell)+'</td><td>'+(r.pct*100).toFixed(1)+'%</td>'+(GENKA?'<td>'+(r.margin*100).toFixed(0)+'%</td>':'');tb.appendChild(tr);});
   [['諸経費(現場+一般)',d.genba+d.ippan],['設計・確認申請',d.sekkei],['高級ｵﾌﾟｼｮﾝ(採用)',d.opt]].forEach(x=>{if(x[1]>0){const tr=document.createElement('tr');
-    tr.innerHTML='<td class="l" style="background:#f6f8fb">'+x[0]+'</td><td>'+yen(x[1])+'</td><td>'+(x[1]/d.work*100).toFixed(1)+'%</td><td></td>';tb.appendChild(tr);}});
+    tr.innerHTML='<td class="l" style="background:#f6f8fb">'+x[0]+'</td><td>'+yen(x[1])+'</td><td>'+(x[1]/d.work*100).toFixed(1)+'%</td>'+(GENKA?'<td></td>':'');tb.appendChild(tr);}});
   const tr=document.createElement('tr');tr.style.fontWeight='700';tr.style.background='#ffe699';
-  tr.innerHTML='<td class="l">工事価格 合計(税抜)</td><td>'+yen(d.work)+'</td><td>100%</td><td>'+(d.margin*100).toFixed(1)+'%</td>';tb.appendChild(tr);
+  tr.innerHTML='<td class="l">工事価格 合計(税抜)</td><td>'+yen(d.work)+'</td><td>100%</td>'+(GENKA?'<td>'+(d.margin*100).toFixed(1)+'%</td>':'');tb.appendChild(tr);
   // validity
   const CF=PT[CUR];const tu=d.tsuboUnitMan||0, setPct=d.setsubiPct*100, shoPct=d.shoPct*100, mg=d.margin;
   const chip=(c,w,l)=>'<span class="chip '+(c?'ok':(w?'warn':'bad'))+'">'+l+'</span>';
   const chipN=l=>'<span class="chip neu">'+l+'</span>';
   const cT=CF.tsuboLo>0?chip(tu>=CF.tsuboLo&&tu<=CF.tsuboHi,tu>=CF.tsuboLo-10&&tu<=CF.tsuboHi+7,'坪単価 '+tu.toFixed(0)+'万'):chipN('坪単価 '+tu.toFixed(0)+'万');
   const cS=CF.setLo>0?chip(setPct>=CF.setLo&&setPct<=CF.setHi,setPct>=CF.setLo-4,'設備比率 '+setPct.toFixed(0)+'%'):chipN('設備比率 '+setPct.toFixed(0)+'%');
-  const MY=d.meyasu||null;
+  const MY=GENKA&&d.meyasu||null;
   const cSho=MY?chip(shoPct>=MY.shoLo&&shoPct<=MY.shoHi,shoPct>=MY.shoWarn,'諸経費率 '+shoPct.toFixed(0)+'%'):chipN('諸経費率 '+shoPct.toFixed(0)+'%');
   const cM=MY?chip(mg>=MY.mgLo&&mg<=MY.mgHi,mg>=MY.mgLo-0.03,'粗利率 '+(mg*100).toFixed(0)+'%'):chipN('粗利率 '+(mg*100).toFixed(0)+'%');
-  document.getElementById('valid').innerHTML='<div style="margin:8px 0;font-size:13px">妥当性【'+CF.label+'】: '+cT+' '+cS+' '+cSho+' '+cM+'</div>';
+  document.getElementById('valid').innerHTML='<div style="margin:8px 0;font-size:13px">妥当性【'+CF.label+'】: '+cT+' '+cS+(GENKA?' '+cSho+' '+cM:'')+'</div>';
   diagnose(d,CF,tu,setPct,shoPct,mg);
   try{salesSupport();}catch(e){}
 }
@@ -260,8 +277,8 @@ function diagnose(d,CF,tu,setPct,shoPct,mg){
     if(tu<CF.tsuboLo) W.push(['alert','坪単価 '+tu.toFixed(0)+'万 が相場帯('+CF.tsuboLo+'〜'+CF.tsuboHi+'万)より低い → 計上漏れ・数量過少の疑い。設備/造作/建具を確認']);
     else if(tu>CF.tsuboHi) W.push(['warn','坪単価 '+tu.toFixed(0)+'万 が相場帯より高い → 仕様過剰・重複計上の確認']);
   }
-  var MY=d.meyasu||null;
-  if(!MY) W.push(['warn','粗利率・諸経費率の目安をサーバから受け取れていないため、この2つは比べていません']);
+  var MY=GENKA&&d.meyasu||null;
+  if(GENKA&&!MY) W.push(['warn','粗利率・諸経費率の目安をサーバから受け取れていないため、この2つは比べていません']);
   var mgP=mg*100, mLo=MY?MY.mgLo*100:null, mHi=MY?MY.mgHi*100:null;
   if(MY&&mgP<mLo) W.push(['alert','粗利率 '+mgP.toFixed(0)+'% が目標('+mLo.toFixed(0)+'〜'+mHi.toFixed(0)+'%)未満 → 原価過大 or 売価不足']);
   else if(MY&&mgP>mHi) W.push(['warn','粗利率 '+mgP.toFixed(0)+'% が目標超過 → 価格を下げて競争力を取る余地']);
@@ -277,7 +294,7 @@ function diagnose(d,CF,tu,setPct,shoPct,mg){
   // 電気容量 未チェック
   if(!(d.elecOverride>0) && !window.__elecChecked) W.push(['warn','電気容量チェック未実施 → 医療機器から主幹A・動力盤を確認（最大の変動要因）']);
   var box=document.getElementById('diag');
-  if(!W.length){ box.innerHTML='<div style="margin:2px 0 8px;font-size:12px;color:#2f8f5b;font-weight:700">✅ 自己診断：主要指標は健全です</div>'; return; }
+  if(!W.length){ box.innerHTML='<div style="margin:2px 0 8px;font-size:12px;color:#2f8f5b;font-weight:700">✅ 自己診断：'+(GENKA?'主要指標は健全です':'この画面で確かめる項目に指摘はありません')+'</div>'; return; }
   box.innerHTML='<div style="margin:6px 0 8px;border:1px solid #e6c67a;background:#fff8e8;border-radius:8px;padding:8px 10px">'
     +'<div style="font-size:12px;font-weight:700;color:#8a5a00;margin-bottom:4px">🩺 見積の自己診断（'+W.length+'件）</div>'
     +W.map(function(w){var col=w[0]==='alert'?'#c0392b':'#8a5a00';var ic=w[0]==='alert'?'⚠':'▲';return '<div style="font-size:11.5px;color:'+col+';line-height:1.5">'+ic+' '+w[1]+'</div>';}).join('')
@@ -365,7 +382,7 @@ function onType(){CUR=document.getElementById('ptype').value;const c=PT[CUR];
   if(CUR==='tenant'){dsel.disabled=false;dsel.style.opacity='';dnote.innerHTML='※解体工事(T02)の金額を増減します（居抜き/スケルトン/全面）。';}
   else{dsel.disabled=true;dsel.style.opacity='0.5';dnote.innerHTML='👉 この項目は<b>テナント内装 専用</b>です。上の【案件種別】を<b>「テナント内装」に変更</b>すると選べます（新築は解体工事なし）。';}
   document.getElementById('matup').value='0';document.getElementById('matrev').value='';
-  LOADED_ID=null;QUOTE_NO='';
+  LOADED_ID=null;QUOTE_NO='';SAVEDRATE=null;rateNote(null);
   renderPresets();
   document.getElementById('ptypeNote').textContent='※'+c.label+'：'+c.note+(CUR==='tenant'?'（延床・室数を入力してください）':'');
   PIDS.forEach(id=>{document.getElementById(id).value=(CUR==='tenant')?'':(PDEF_SHINCHIKU[id]||'');});
@@ -383,13 +400,13 @@ async function saveActivity(){const msg=document.getElementById('act_msg');
   var snapLines=[], meta={genbaR:LAST.genbaR,ippanR:LAST.ippanR,sekkei:LAST.sekkei,opt:LAST.opt,tsubo:tsubo};
   try{
     if(EDIT&&ELINES.length){
-      snapLines=ELINES.filter(function(l){return !l.excluded;}).map(function(l){return {cat:l.cat,cattitle:l.cattitle,name:l.name,unit:l.unit||'',qty:l.qty,price:l.price,amount:l.amount,genkyo:l.genkyo||''};});
+      snapLines=ELINES.filter(function(l){return !l.excluded;}).map(function(l){return {cat:l.cat,cattitle:l.cattitle,name:l.name,unit:l.unit||'',qty:l.qty,price:l.price,amount:l.amount,genkyo:safeNote(l.genkyo)};});
       meta={genbaR:EMETA.genbaR,ippanR:EMETA.ippanR,sekkei:EMETA.sekkei||0,opt:EMETA.opt||0,tsubo:tsubo};
     }else{
       var db=reqBody();db.detail=true;
       var dr=await fetch(FN,{method:'POST',headers:{'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(db)});
       var dd=await dr.json();var sf=dd.specFactor||1;
-      snapLines=(dd.lines||[]).filter(function(l){return l.amount>0;}).map(function(l){return {cat:l.cat,cattitle:l.cattitle,name:l.name,unit:l.unit||'',qty:l.qty,price:Math.round(l.price*sf),amount:Math.round(l.amount*sf),genkyo:l.genkyo||''};});
+      snapLines=(dd.lines||[]).filter(function(l){return l.amount>0;}).map(function(l){return {cat:l.cat,cattitle:l.cattitle,name:l.name,unit:l.unit||'',qty:l.qty,price:Math.round(l.price*sf),amount:Math.round(l.amount*sf),genkyo:safeNote(l.genkyo)};});
       meta={genbaR:dd.genbaR,ippanR:dd.ippanR,sekkei:dd.sekkei,opt:dd.opt,tsubo:tsubo};
     }
   }catch(e){}
@@ -413,8 +430,8 @@ async function saveActivity(){const msg=document.getElementById('act_msg');
     ['act_customer','act_assume','act_unconf'].forEach(id=>document.getElementById(id).value='');
   }catch(e){msg.style.color='#c00000';msg.textContent='⚠ 保存失敗: '+e.message;}}
 
-function exportXlsx(){if(!LAST){run();return;}const d=LAST;const aoa=[['ハゼモト建設 歯科見積(概算・'+PT[CUR].label+')'],['延床',params().nobiyuka,'坪',params().tsubo,'税込',d.incl],[],['工種','売金額(税抜)','構成比','粗利率']];
-  d.rows.forEach(r=>aoa.push([r.cat+' '+r.title,r.sell,(r.pct*100).toFixed(1)+'%',(r.margin*100).toFixed(0)+'%']));
+function exportXlsx(){if(!LAST){run();return;}const d=LAST;const aoa=[['ハゼモト建設 歯科見積(概算・'+PT[CUR].label+')'],['延床',params().nobiyuka,'坪',params().tsubo,'税込',d.incl],[],['工種','売金額(税抜)','構成比'].concat(GENKA?['粗利率']:[])];
+  d.rows.forEach(r=>aoa.push([r.cat+' '+r.title,r.sell,(r.pct*100).toFixed(1)+'%'].concat(GENKA?[(r.margin*100).toFixed(0)+'%']:[])));
   aoa.push([],['工事価格(税抜)',d.work],['税込',d.incl]);
   const ws=XLSX.utils.aoa_to_sheet(aoa);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'見積');
   XLSX.writeFile(wb,'歯科見積_'+new Date().toISOString().slice(0,10)+'.xlsx');}
@@ -595,6 +612,7 @@ async function makeProposalDetail(){
 
 // ===== 実行予算 vs 提出見積 比較（社内・原価表示） =====
 function makeBudgetCompare(){
+  if(!GENKA){alert('この表は、社長と社長が決めた担当者だけが開けます');return;}
   if(EDIT&&ELINES.length){if(!confirm('明細編集モードです。実行予算(原価)は編集後の値を保持できません。\n編集前の原価ベースで比較表を表示しますか？\n（正確な原価比較は「🔄パラメータ計算に戻す」後に）'))return;}
   if(!LAST){run();alert('計算後にもう一度押してください');return;}
   var d=LAST,pt=PT[CUR];
@@ -667,7 +685,7 @@ async function enterEdit(){var st=document.getElementById('status');st.textConte
   var body=reqBody();body.detail=true;
   try{var r=await fetch(FN,{method:'POST',headers:{'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(body)});
     var d=await r.json();if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));
-    ELINES=d.lines||[];EMETA={genbaR:d.genbaR,ippanR:d.ippanR,sekkei:d.sekkei,opt:d.opt,tsubo:params().tsubo};
+    applyRole(d);ELINES=d.lines||[];EMETA={genbaR:d.genbaR,ippanR:d.ippanR,sekkei:d.sekkei,opt:d.opt,tsubo:params().tsubo};
     EDIT=true;renderEdit();recalcEdit();
     document.getElementById('tbl').style.display='none';document.getElementById('editWrap').style.display='block';
     st.textContent='✏️ 明細編集モード：数量・単価を直接修正できます（自動計算は停止中）';
@@ -782,11 +800,12 @@ async function restoreActivity(id){var st=document.getElementById('status');st.t
     if(row.status)document.getElementById('act_status').value=row.status;
     if(row.accuracy)document.getElementById('act_acc').value=row.accuracy;
     setv('act_assume',row.assumptions);setv('act_unconf',row.unconfirmed);
+    SAVEDRATE=row.meta||null;
     if(hasLines){
-      ELINES=row.lines.map(function(l){return {cat:l.cat||'',cattitle:l.cattitle||l.cat||'',name:l.name||'',spec:l.spec||'',unit:l.unit||'',qty:l.qty||0,price:l.price||0,amount:l.amount||Math.round((l.qty||0)*(l.price||0)),genkyo:l.genkyo||''};});
       var rt=null;try{rt=await fetchRates();}catch(e){if(!row.meta)throw e;}
+      ELINES=row.lines.map(function(l){return {cat:l.cat||'',cattitle:l.cattitle||l.cat||'',name:l.name||'',spec:l.spec||'',unit:l.unit||'',qty:l.qty||0,price:l.price||0,amount:l.amount||Math.round((l.qty||0)*(l.price||0)),genkyo:GENKA?(l.genkyo||''):''};});
       EMETA=row.meta||{genbaR:rt.genbaR,ippanR:rt.ippanR,sekkei:PT[pt].sekkei,opt:0,tsubo:row.area_tsubo};
-      renderEdit();recalcEdit();
+      renderEdit();recalcEdit();rateNote(rt);
       document.getElementById('tbl').style.display='none';document.getElementById('editWrap').style.display='block';
       st.innerHTML='📥 「'+(row.customer_name||'')+'」を復元しました（保存時の明細・金額を再現）。修正して「☁ 活動DBに保存」で改訂版を保存できます。';
     }else{ EDIT=false;await run();
