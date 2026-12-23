@@ -437,6 +437,44 @@ function exportXlsx(){if(!LAST){run();return;}const d=LAST;const aoa=[['ハゼ�
   XLSX.writeFile(wb,'歯科見積_'+new Date().toISOString().slice(0,10)+'.xlsx');}
 
 // ===== 客先提出フォーム（A4横・売価のみ・印刷可） =====
+// お客様向けの印刷に載せる文字（名称・仕様・工種名・単位）から、社内の注記・業者名・看板の固有の文字を外す。
+// 印刷用HTMLを組むところでだけ使う（画面・保存・計算には使わない）。行は消さず、部分だけ落とす。
+function custText(s,cnt,isName){
+  s=String(s==null?'':s);
+  var NOTE=/原価|粗利|仕入|掛率|掛け率|利益|予算|実勢|相場|校正|に近接|単価|実績|実見積|業者見積|見積単価|見積価格|見積額|社長|要望反映|値引/;
+  // 金額らしい形。寸法（1,820 や 1000番、1644×2024）は当たらないようにする
+  var MONEY=/¥\s*\d|\d\s*(万|億|千?円)|原\s*\d|\d{2,3},\d{3}(?!\d)|\d,\d{3},\d{3}|(^|[^A-Za-z0-9\-.,×])\d{5,}(?![\dA-Za-z\-×])/;
+  var FIRM=/株式会社|有限会社|合同会社|\(株\)|\(有\)|技研|工務店/;
+  var FIRM_IN=/工業(?!用|規格|会)|商会|商事|製作所|電工/; // 括弧の中だけで見る
+  function norm(x){return x.normalize?x.normalize('NFKC'):x;}
+  // W・H・L・@ や ～ の後ろの桁区切りの数は寸法として見ない
+  function bad(x){var t=norm(x),m=t.replace(/([LWHDφΦ@×~〜]\s*[=:]?\s*)\d{1,3}(,\d{3})+(?![\d万円])/g,'$1');return NOTE.test(t)||MONEY.test(m)||FIRM.test(t);}
+  // 括弧の外の区切りで分ける
+  function split(x){var out=[],d='',t='',depth=0;
+    for(var i=0;i<x.length;i++){var c=x.charAt(i);
+      if('（(【'.indexOf(c)>=0)depth++;else if('）)】'.indexOf(c)>=0&&depth>0)depth--;
+      if(depth===0&&'・、。※／'.indexOf(c)>=0){out.push({d:d,t:t});d=c;t='';}else t+=c;}
+    out.push({d:d,t:t});return out;}
+  function clean(x,c){var out='';
+    split(x).forEach(function(p){var n={n:0};
+      var t=p.t.replace(/([（(])((?:[^（()）]|[（(][^（()）]*[）)])*)([）)])/g,function(all,open,inner,close){
+        var v=norm(inner);if(FIRM.test(v)||FIRM_IN.test(v)){n.n++;return '';}
+        var r=clean(inner,n);return (r===''&&inner!=='')?'':open+r+close;});
+      if(bad(t)){c.n++;return;}
+      c.n+=n.n;t=t.trim();if(!t)return;
+      out+=(out?p.d:(p.d==='※'?'※':''))+t;});
+    return out;}
+  var c={n:0},star=s.indexOf('★')>=0;
+  var x=s.replace(/★/g,'').replace(/[「『][^「」『』]*[」』]/g,function(){c.n++;return ' ';});
+  var r=clean(x,c);
+  if(star&&!c.n)c.n=1;
+  if(!c.n)return s; // 外すものが無ければ元のまま
+  cnt.n+=c.n;r=r.replace(/\s{2,}/g,' ').trim();
+  return (!r&&isName)?'（名称未設定）':r;
+}
+// 画面にだけ出す帯（印刷には出ない）。件数だけで中身は出さない
+function custBand(cnt){return '<span style="font-size:11px;color:#8a5a00;background:#fff8e8;border:1px solid #e6c67a;border-radius:6px;padding:4px 10px;margin-right:8px">'
+  +(cnt.n?'社内の注記を'+cnt.n+'件外しました。渡す前に内容を見てください':'渡す前に品目と仕様を見てください')+'</span>';}
 function proposalOpts(){
   var days=parseInt((document.getElementById('exp_days')||{}).value)||30;
   var orient=((document.getElementById('print_orient')||{}).value)||'landscape';
@@ -465,8 +503,9 @@ function makeProposal(){
   var today=new Date(); var ymd=today.getFullYear()+'年'+(today.getMonth()+1)+'月'+today.getDate()+'日';
   var exp=new Date(today.getTime()+o.days*86400000); var expymd=exp.getFullYear()+'年'+(exp.getMonth()+1)+'月'+exp.getDate()+'日';
   var kenmei=o.proj||('歯科クリニック '+PT[CUR].label+'工事　一式');
+  var cnt={n:0};
   var rowsH=d.rows.filter(function(r){return r.sell>0;}).map(function(r){
-    return '<tr><td class="l">'+r.cat+'　'+r.title+'</td><td class="r">'+yen(r.sell)+'</td><td class="c">'+(r.pct*100).toFixed(1)+'%</td></tr>';}).join('');
+    return '<tr><td class="l">'+r.cat+'　'+custText(r.title,cnt,true)+'</td><td class="r">'+yen(r.sell)+'</td><td class="c">'+(r.pct*100).toFixed(1)+'%</td></tr>';}).join('');
   var betsu=['医療機器本体（チェア・X線/CT・滅菌器等）','特殊什器・サイン意匠グレードアップ','地盤改良・外構・駐車場本体','インフラ引込（電気増設・給排水本管）','IT・通信機器・院内LAN端末','消費税は「御見積金額」に含む'];
   var betsuH=betsu.map(function(b){return '<li>'+b+'</li>';}).join('');
   var h=''+
@@ -495,7 +534,7 @@ function makeProposal(){
   '.note2{font-size:9px;color:#888;margin-top:6px}'+
   '@media print{.noprint{display:none}}'+
   '</style></head><body>'+
-  '<div class="noprint" style="text-align:right;margin-bottom:4px"><button onclick="window.print()">🖨 印刷 / PDF保存</button></div>'+
+  '<div class="noprint" style="text-align:right;margin-bottom:4px">'+custBand(cnt)+'<button onclick="window.print()">🖨 印刷 / PDF保存</button></div>'+
   '<div class="top"><div>'+
    '<h1>御 見 積 書</h1>'+
    '<div class="to">'+cust+'　御中</div>'+
@@ -561,10 +600,12 @@ async function makeProposalDetail(){
   // 工種ごとに集計
   var groups=[],gmap={};
   lines.forEach(function(l){if(!gmap[l.cat]){gmap[l.cat]={cat:l.cat,title:l.cattitle,items:[],sub:0};groups.push(gmap[l.cat]);}gmap[l.cat].items.push(l);gmap[l.cat].sub+=l.amount;});
+  var cnt={n:0};
   var bodyH=groups.map(function(g){
     var its=g.items.map(function(l){
-      return '<tr><td class="l">'+l.name+(l.spec?'　<span class="sp">'+l.spec+'</span>':'')+'</td><td class="c">'+(l.qty)+'</td><td class="c">'+(l.unit||'')+'</td><td class="r">'+yen(l.price)+'</td><td class="r">'+yen(l.amount)+'</td></tr>';}).join('');
-    return '<tr class="cat"><td class="l" colspan="4">'+g.cat+'　'+g.title+'</td><td class="r">'+yen(g.sub)+'</td></tr>'+its;
+      var spec=custText(l.spec,cnt);
+      return '<tr><td class="l">'+custText(l.name,cnt,true)+(spec?'　<span class="sp">'+spec+'</span>':'')+'</td><td class="c">'+(l.qty)+'</td><td class="c">'+custText(l.unit,cnt)+'</td><td class="r">'+yen(l.price)+'</td><td class="r">'+yen(l.amount)+'</td></tr>';}).join('');
+    return '<tr class="cat"><td class="l" colspan="4">'+g.cat+'　'+custText(g.title,cnt,true)+'</td><td class="r">'+yen(g.sub)+'</td></tr>'+its;
   }).join('');
   var betsu=['医療機器本体（チェア・X線/CT・滅菌器等）','特殊什器・意匠グレードアップ','地盤改良・外構・駐車場本体','インフラ引込（電気増設・給排水本管）','IT・通信機器・院内LAN端末'];
   var betsuH=betsu.map(function(b){return '<li>'+b+'</li>';}).join('');
@@ -588,7 +629,7 @@ async function makeProposalDetail(){
   '.terms{font-size:8.5px;line-height:1.6;flex:1}h3{font-size:9.5px;color:#1f4e78;margin:4px 0 2px;border-left:3px solid #1f4e78;padding-left:5px}ul{margin:2px 0 0;padding-left:14px}li{margin:0.5px 0}'+
   '@media print{.noprint{display:none}}'+
   '</style></head><body>'+
-  '<div class="noprint" style="text-align:right;margin-bottom:3px"><button onclick="window.print()">🖨 印刷 / PDF保存</button></div>'+
+  '<div class="noprint" style="text-align:right;margin-bottom:3px">'+custBand(cnt)+'<button onclick="window.print()">🖨 印刷 / PDF保存</button></div>'+
   '<div class="top"><div><h1>御見積内訳書</h1><div class="to">'+cust+'　御中</div>'+
    '<div class="meta">件名：'+kenmei+'</div>'+
    '<div class="meta">延床 '+(p.nobiyuka||'-')+'㎡（'+(p.tsubo||'-')+'坪）／チェア '+(p.chair||'-')+'台</div></div>'+
