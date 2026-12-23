@@ -133,6 +133,7 @@ body:not(.genka) .gk{display:none!important}body.genka .gkn{display:none!importa
    <div class="row"><span>税抜 <b id="excl">-</b></span><span>坪単価 <b id="tsuboUnit">-</b></span><span class="gk">粗利率 <b id="margin">-</b></span></div><div id="specBadge"></div></div>
   <div id="valid"></div>
   <div id="rateNote" style="display:none;margin:6px 0;border:1px solid #e6c67a;background:#fff8e8;border-radius:8px;padding:7px 10px;font-size:12px;color:#8a5a00"></div>
+  <div id="oldNote" style="display:none;margin:6px 0;border:1px solid #e09a9a;background:#fdecec;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;color:#b00000"></div>
   <div id="diag"></div>
   <details id="salesWrap" style="margin:8px 0;border:1px solid #cdd8e6;border-radius:8px;background:#fff" open>
    <summary style="cursor:pointer;padding:9px 12px;font-size:13px;font-weight:700;color:#1f4e78;background:#eef3f8;border-radius:8px">🧭 営業サポート（計上漏れ防止・リスク開示・ヒアリング）</summary>
@@ -236,6 +237,7 @@ async function run(){if(EDIT)return;const st=document.getElementById('status');s
     const r=await fetch(FN,{method:'POST',headers:{'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(reqBody())});
     if(!r.ok)throw new Error('HTTP '+r.status);
     const d=await r.json();if(d.error)throw new Error(d.error);
+    if(EDIT)return;
     applyRole(d);fillRates(d);LAST=d;render(d);st.textContent='';
   }catch(e){st.textContent='⚠ '+e.message;}}
 function debounce(){clearTimeout(timer);timer=setTimeout(run,300);}
@@ -382,16 +384,47 @@ function onType(){CUR=document.getElementById('ptype').value;const c=PT[CUR];
   if(CUR==='tenant'){dsel.disabled=false;dsel.style.opacity='';dnote.innerHTML='※解体工事(T02)の金額を増減します（居抜き/スケルトン/全面）。';}
   else{dsel.disabled=true;dsel.style.opacity='0.5';dnote.innerHTML='👉 この項目は<b>テナント内装 専用</b>です。上の【案件種別】を<b>「テナント内装」に変更</b>すると選べます（新築は解体工事なし）。';}
   document.getElementById('matup').value='0';document.getElementById('matrev').value='';
-  LOADED_ID=null;QUOTE_NO='';SAVEDRATE=null;rateNote(null);
+  LOADED_ID=null;QUOTE_NO='';SAVEDRATE=null;rateNote(null);document.getElementById('oldNote').style.display='none';
   renderPresets();
   document.getElementById('ptypeNote').textContent='※'+c.label+'：'+c.note+(CUR==='tenant'?'（延床・室数を入力してください）':'');
   PIDS.forEach(id=>{document.getElementById(id).value=(CUR==='tenant')?'':(PDEF_SHINCHIKU[id]||'');});
   OPTSTATE={};document.getElementById('optbox').removeAttribute('data-type');
   run();}
 
+// ===== サーバの明細を、画面の総額と同じ形にする（明細編集・保存・印刷で共用） =====
+// グレード係数は単価と金額へ掛け、上書きした電気の工種は「電気設備工事 一式」の1行にする。d は書き換えない。
+function screenLines(d){
+  var lines=d.lines||[],sf=Number(d.specFactor)||1,ec=d.useType==='歯科新築'?'A.15':'T08';
+  var er=Number(d.elecOverride)>0?(d.rows||[]).filter(function(x){return x.cat===ec;})[0]:null;
+  if(er)lines=lines.filter(function(l){return l.cat!==ec;});
+  var n=lines.length+(er?1:0);
+  if(sf!==1)lines=lines.map(function(l){return Object.assign({},l,{price:Math.round(l.price*sf),amount:Math.round(l.amount*sf)});});
+  else lines=lines.map(function(l){return Object.assign({},l);});
+  if(er){lines.push({cat:ec,cattitle:er.title,name:'電気設備工事 一式',spec:'',unit:'式',qty:1,price:Math.round(er.sell),amount:Math.round(er.sell),genkyo:''});
+    var order=(d.rows||[]).map(function(x){return x.cat;});lines.sort(function(a,b){return order.indexOf(a.cat)-order.indexOf(b.cat);});}
+  var sum=lines.reduce(function(a,l){return a+(l.amount||0);},0);
+  // 丸めの差＝サーバの直接工事費 − 明細の合計（一般向けの返事には直接工事費が無いので、工事価格から引いて出す）
+  var direct=d.work-(d.genba||0)-(d.ippan||0)-(d.sekkei||0)-(d.opt||0);
+  return {lines:lines,sum:sum,adjust:direct-sum,bound:roundBound(n,sf),specFactor:sf,elecOverride:er?Number(d.elecOverride):0};
+}
+// 丸めで説明できる最大の円数
+function roundBound(n,sf){return Math.ceil(n*(sf!==1?0.5+0.5*sf:0.5))+2;}
+function optNamesOf(d){return ((d&&d.availOpts)||[]).filter(function(o){return o.on&&o.amount>0;}).map(function(o){return o.name;});}
+// 明細編集・復元中の合計（画面・印刷・保存で同じものを使う）。明細の合計が入った時と同じなら、入った時の総額をそのまま返す
+function editTotals(){var m=EMETA||{};var sum=0;ELINES.forEach(function(l){if(!l.excluded)sum+=(l.amount||0);});
+  var direct=sum+(m.adjust||0);var genba=Math.round(direct*(m.genbaR||0)),ippan=Math.round(direct*(m.ippanR||0));
+  var work=direct+genba+ippan+(m.sekkei||0)+(m.opt||0),incl=Math.round(work*1.1);
+  if(m.base&&sum===m.base.sum){work=m.base.work;incl=m.base.incl;}
+  return {sum:sum,direct:direct,genba:genba,ippan:ippan,work:work,incl:incl};}
+// 保存時の総額と合わない古い保存の注意
+function prevText(){var m=EMETA||{},now=editTotals().incl,df=now-m.prevIncl;
+  return '保存時の税込 '+yen(m.prevIncl)+' と、今の明細の合計 '+yen(now)+' が合いません（差 '+(df>0?'+':'-')+yen(Math.abs(df))+'）。電気の上書きなどが保存されていない可能性があります。';}
+function showPrev(){var b=document.getElementById('oldNote'),on=EDIT&&EMETA&&EMETA.prevIncl;b.style.display=on?'block':'none';b.textContent=on?('⚠ '+prevText()):'';}
+
 // 活動DB保存（売価・前提のみ／原価は送らない）
 async function saveActivity(){const msg=document.getElementById('act_msg');
   if(!LAST){await run();}
+  if(!LAST){msg.style.color='#c00000';msg.textContent='計算が終わってから、もう一度保存してください';return;}
   const cust=(document.getElementById('act_customer').value||'').trim();
   if(!cust){msg.style.color='#c00000';msg.textContent='案件名／顧客を入力してください';return;}
   const p=params();const tsubo=p.tsubo||0;
@@ -401,13 +434,17 @@ async function saveActivity(){const msg=document.getElementById('act_msg');
   try{
     if(EDIT&&ELINES.length){
       snapLines=ELINES.filter(function(l){return !l.excluded;}).map(function(l){return {cat:l.cat,cattitle:l.cattitle,name:l.name,unit:l.unit||'',qty:l.qty,price:l.price,amount:l.amount,genkyo:safeNote(l.genkyo)};});
-      meta={genbaR:EMETA.genbaR,ippanR:EMETA.ippanR,sekkei:EMETA.sekkei||0,opt:EMETA.opt||0,tsubo:tsubo};
+      var t=editTotals();
+      meta={genbaR:EMETA.genbaR,ippanR:EMETA.ippanR,sekkei:EMETA.sekkei||0,opt:EMETA.opt||0,tsubo:tsubo,
+        v:2,specFactor:EMETA.specFactor||1,elecOverride:EMETA.elecOverride||0,adjust:EMETA.adjust||0,work:t.work,incl:t.incl,optNames:EMETA.optNames||[]};
+      if(EMETA.prevIncl)meta.prevIncl=EMETA.prevIncl;
     }else{
       var db=reqBody();db.detail=true;
       var dr=await fetch(FN,{method:'POST',headers:{'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(db)});
-      var dd=await dr.json();var sf=dd.specFactor||1;
-      snapLines=(dd.lines||[]).filter(function(l){return l.amount>0;}).map(function(l){return {cat:l.cat,cattitle:l.cattitle,name:l.name,unit:l.unit||'',qty:l.qty,price:Math.round(l.price*sf),amount:Math.round(l.amount*sf),genkyo:safeNote(l.genkyo)};});
-      meta={genbaR:dd.genbaR,ippanR:dd.ippanR,sekkei:dd.sekkei,opt:dd.opt,tsubo:tsubo};
+      var dd=await dr.json();var sl=screenLines(dd);
+      snapLines=sl.lines.filter(function(l){return l.amount>0;}).map(function(l){return {cat:l.cat,cattitle:l.cattitle,name:l.name,unit:l.unit||'',qty:l.qty,price:l.price,amount:l.amount,genkyo:safeNote(l.genkyo)};});
+      meta={genbaR:dd.genbaR,ippanR:dd.ippanR,sekkei:dd.sekkei,opt:dd.opt,tsubo:tsubo,
+        v:2,specFactor:sl.specFactor,elecOverride:sl.elecOverride,adjust:sl.adjust,work:dd.work,incl:dd.incl,optNames:optNamesOf(dd)};
     }
   }catch(e){}
   var agg=(EDIT&&ELINES.length)?editedAgg():LAST;
@@ -427,6 +464,7 @@ async function saveActivity(){const msg=document.getElementById('act_msg');
     var rj=await r.json();if(!r.ok||rj.error)throw new Error(rj.error||('HTTP '+r.status));
     QUOTE_NO=rj.quote_no||QUOTE_NO;var rv=(rj.revision&&rj.revision>1)?(' 改訂'+rj.revision):'';
     msg.style.color='#375623';msg.textContent='✓ 記録（'+(rj.quote_no||'')+rv+'／'+cust+'）';
+    if(EDIT&&EMETA.prevIncl){msg.style.color='#b00000';msg.textContent+=' ⚠ '+prevText();}
     ['act_customer','act_assume','act_unconf'].forEach(id=>document.getElementById(id).value='');
   }catch(e){msg.style.color='#c00000';msg.textContent='⚠ 保存失敗: '+e.message;}}
 
@@ -435,6 +473,34 @@ function exportXlsx(){if(!LAST){run();return;}const d=LAST;const aoa=[['ハゼ�
   aoa.push([],['工事価格(税抜)',d.work],['税込',d.incl]);
   const ws=XLSX.utils.aoa_to_sheet(aoa);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'見積');
   XLSX.writeFile(wb,'歯科見積_'+new Date().toISOString().slice(0,10)+'.xlsx');}
+
+// 合計は最後のページにだけ出し、離したくない行（glue）は次の行と同じ組にして、組の途中で改ページしない
+function keepRows(rows){var h='',g=[];rows.forEach(function(r,i){g.push(r.h);if(!r.glue||i===rows.length-1){h+='<tbody'+(g.length>1?' class="keep"':'')+'>'+g.join('')+'</tbody>';g=[];}});return h;}
+var PRINT_BREAK='tr{break-inside:avoid;page-break-inside:avoid}tbody.keep{break-inside:avoid;page-break-inside:avoid}thead{display:table-header-group}@media print{body{padding-bottom:0}}';
+// 別途工事の文で「本見積に含む」と書けるか。印刷する明細に、工種の番号と品名が合う行が0円を超えて載っているときだけ
+function incFlags(lines,useType){
+  var shin=useType==='歯科新築',ec=shin?'A.15':'T08';
+  function has(cat,re){return (lines||[]).some(function(l){return !l.excluded&&l.cat===cat&&re.test(l.name||'')&&Number(l.amount)>0;});}
+  return {sign:shin&&has('A.23',/^門柱・塀サイン/),lan:has(ec,/^LAN配線/)};
+}
+// 表紙を通常の画面から刷るときの判定用に明細を取る。画面・保存・LAST には書かない。取れない・税込が画面と違うときは何も「含む」と書かない
+async function fetchIncFlags(body,incl){
+  var ac=window.AbortController?new AbortController():null,tm=ac&&setTimeout(function(){ac.abort();},15000);
+  try{
+    var r=await fetch(FN,{method:'POST',headers:{'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'},body:body,signal:ac?ac.signal:undefined});
+    var d=await r.json();
+    if(!r.ok||d.error||Math.round(d.incl)!==Math.round(incl))return {};
+    return incFlags(screenLines(d).lines,d.useType);
+  }catch(e){return {};}
+  finally{if(tm)clearTimeout(tm);}
+}
+// 別途工事の文（印刷する設計費が0円のときは、設計・確認申請費も別途と書く）
+function betsuList(sekkei,inc){inc=inc||{};
+  return ['医療機器本体（チェア・X線/CT・滅菌器等）','本見積に記載のないサイン・什器・意匠の追加',
+    '地盤改良・外構・駐車場本体'+(inc.sign?'（門柱・塀のサインは本見積に含む）':''),
+    '本見積に記載のない引込・増設工事（電気・給排水本管）',
+    'IT・通信機器・院内LAN端末の本体'+(inc.lan?'（配線は本見積に含む）':'')]
+  .concat(sekkei?[]:['設計・確認申請費']).map(function(b){return '<li>'+b+'</li>';}).join('');}
 
 // ===== 客先提出フォーム（A4横・売価のみ・印刷可） =====
 // お客様向けの印刷に載せる文字（名称・仕様・工種名・単位）から、社内の注記・業者名・看板の固有の文字を外す。
@@ -473,8 +539,30 @@ function custText(s,cnt,isName){
   return (!r&&isName)?'（名称未設定）':r;
 }
 // 画面にだけ出す帯（印刷には出ない）。件数だけで中身は出さない
-function custBand(cnt){return '<span style="font-size:11px;color:#8a5a00;background:#fff8e8;border:1px solid #e6c67a;border-radius:6px;padding:4px 10px;margin-right:8px">'
-  +(cnt.n?'社内の注記を'+cnt.n+'件外しました。渡す前に内容を見てください':'渡す前に品目と仕様を見てください')+'</span>';}
+function custBand(cnt,warn){return '<span style="font-size:11px;color:#8a5a00;background:#fff8e8;border:1px solid #e6c67a;border-radius:6px;padding:4px 10px;margin-right:8px">'
+  +(cnt.n?'社内の注記を'+cnt.n+'件外しました。渡す前に内容を見てください':'渡す前に品目と仕様を見てください')+'</span>'
+  +(warn||[]).map(function(w){return '<div style="font-size:12px;font-weight:700;color:#b00000;background:#fdecec;border:1px solid #e09a9a;border-radius:6px;padding:4px 10px;margin:0 0 4px">⚠ '+w+'</div>';}).join('');}
+// 印刷する内訳（工種・諸経費・設計確認申請・オプション）の整数の合計を、印刷する工事価格に合わせる。
+// amts=工種の印刷額。丸めのずれ（limit円まで）は諸経費で吸収し、諸経費が無いときは一番大きい工種（at）で吸収する。それを超えるずれは直さず gap で返す。
+// keep=吸収先にしない工種の位置（人が金額を決めた電気の上書き）
+function custBreakdown(d,amts,limit,keep,cnt){
+  var work=Math.round(d.work),sho=Math.round((d.genba||0)+(d.ippan||0)),sek=Math.round(d.sekkei||0),opt=Math.round(d.opt||0);
+  var diff=work-(amts.reduce(function(a,x){return a+x;},0)+sho+sek+opt),at=-1,delta=0,gap=0;
+  if(diff){
+    if(Math.abs(diff)>limit)gap=diff;
+    else if(sho&&sho+diff)sho+=diff;
+    else if(amts.length){var pick=amts.map(function(x,i){return i===keep&&amts.length>1?-Infinity:x;});at=pick.indexOf(Math.max.apply(null,pick));delta=diff;}
+    else gap=diff;
+  }
+  var names=(d.optNames||optNamesOf(d)).map(function(x){return custText(x,cnt||{n:0},true);});
+  return {work:work,at:at,delta:delta,gap:gap,sekkei:sek,extra:[['諸経費',sho],['設計・確認申請',sek],['オプション'+(names.length?'（'+names.join('、')+'）':''),opt]].filter(function(x){return x[1]!==0;})};
+}
+// 帯に出す注意（合計のずれ・画面の税込との違い）
+function custWarn(br,incl){var w=[];
+  if(br.gap)w.push('内訳と工事価格が'+Math.abs(br.gap).toLocaleString('ja-JP')+'円合いません。渡す前に確認してください');
+  if(EDIT&&EMETA&&EMETA.prevIncl)w.push(prevText());
+  if(LAST&&Math.round(LAST.incl)!==Math.round(incl))w.push('画面の税込と印刷の税込が違います。渡す前に確認してください');
+  return w;}
 function proposalOpts(){
   var days=parseInt((document.getElementById('exp_days')||{}).value)||30;
   var orient=((document.getElementById('print_orient')||{}).value)||'landscape';
@@ -482,18 +570,16 @@ function proposalOpts(){
   return {days:days,orient:orient,proj:proj};
 }
 function editedAgg(){
-  var lines=ELINES.filter(function(l){return !l.excluded && (l.amount||0)>0;});
-  var direct=lines.reduce(function(a,l){return a+(l.amount||0);},0);
-  var m=EMETA||{};
-  var genba=Math.round(direct*(m.genbaR||0)),ippan=Math.round(direct*(m.ippanR||0));
-  var work=direct+genba+ippan+(m.sekkei||0)+(m.opt||0);var incl=Math.round(work*1.1);
+  var lines=ELINES.filter(function(l){return !l.excluded && (l.amount||0)!==0;});
+  var m=EMETA||{},t=editTotals(),work=t.work;
   var tsubo=m.tsubo||params().tsubo||0;
   var order=[],gm={};
   lines.forEach(function(l){var k=(l.cat||'')+'|'+(l.cattitle||'');if(!gm[k]){gm[k]={cat:l.cat,title:l.cattitle,sell:0};order.push(k);}gm[k].sell+=l.amount;});
   var rows=order.map(function(k){var g=gm[k];return {cat:g.cat,title:g.title,sell:g.sell,pct:work>0?g.sell/work:0,margin:0};});
-  return {rows:rows,lines:lines,work:work,incl:incl,direct:direct,genba:genba,ippan:ippan,sekkei:m.sekkei||0,opt:m.opt||0,margin:0,tsuboUnitMan:tsubo?work/tsubo/10000:null,_edited:true};
+  return {rows:rows,lines:lines,work:work,incl:t.incl,direct:t.direct,genba:t.genba,ippan:t.ippan,sekkei:m.sekkei||0,opt:m.opt||0,optNames:m.optNames||[],
+    elecOverride:m.elecOverride||0,useType:PT[CUR].usetype,limit:Math.ceil(Math.abs(m.adjust||0))+2,margin:0,tsuboUnitMan:tsubo?work/tsubo/10000:null,_edited:true};
 }
-function makeProposal(){
+async function makeProposal(){
   var d=(EDIT&&ELINES.length)?editedAgg():LAST;
   if(!d){run();alert('計算後にもう一度押してください');return;}
   var p=params();
@@ -504,10 +590,29 @@ function makeProposal(){
   var exp=new Date(today.getTime()+o.days*86400000); var expymd=exp.getFullYear()+'年'+(exp.getMonth()+1)+'月'+exp.getDate()+'日';
   var kenmei=o.proj||('歯科クリニック '+PT[CUR].label+'工事　一式');
   var cnt={n:0};
-  var rowsH=d.rows.filter(function(r){return r.sell>0;}).map(function(r){
-    return '<tr><td class="l">'+r.cat+'　'+custText(r.title,cnt,true)+'</td><td class="r">'+yen(r.sell)+'</td><td class="c">'+(r.pct*100).toFixed(1)+'%</td></tr>';}).join('');
-  var betsu=['医療機器本体（チェア・X線/CT・滅菌器等）','特殊什器・サイン意匠グレードアップ','地盤改良・外構・駐車場本体','インフラ引込（電気増設・給排水本管）','IT・通信機器・院内LAN端末','消費税は「御見積金額」に含む'];
-  var betsuH=betsu.map(function(b){return '<li>'+b+'</li>';}).join('');
+  var shown=d.rows.filter(function(r){return d._edited?r.sell!==0:r.sell>0;});
+  var amts=shown.map(function(r){return Math.round(r.sell);});
+  var keep=Number(d.elecOverride)>0?shown.map(function(r){return r.cat;}).indexOf(d.useType==='歯科新築'?'A.15':'T08'):-1;
+  var br=custBreakdown(d,amts,d._edited?d.limit:Math.ceil((amts.length+1)*0.5)+1,keep,cnt);
+  var trs=shown.map(function(r,i){
+    return {h:'<tr><td class="l">'+r.cat+'　'+custText(r.title,cnt,true)+'</td><td class="r">'+yen(amts[i]+(i===br.at?br.delta:0))+'</td><td class="c">'+(r.pct*100).toFixed(1)+'%</td></tr>',glue:i===shown.length-1};})
+   .concat(br.extra.map(function(x){return {h:'<tr class="ex"><td class="l">'+x[0]+'</td><td class="r">'+yen(x[1])+'</td><td class="c">―</td></tr>',glue:true};}))
+   .concat([['工事価格（税抜）',br.work],['消費税（10%）',d.incl-br.work],['御見積金額（税込）',d.incl]].map(function(x){return {h:'<tr class="tot"><td class="l">'+x[0]+'</td><td class="r">'+yen(x[1])+'</td><td></td></tr>',glue:true};}));
+  var betsuH='\u0000BETSU\u0000'; // 別途工事の文は、含む・含まないを判定してから入れる
+  var tall=o.orient==='portrait';
+  var sideH=''+
+   '<h3>建物・計画諸元</h3>'+
+   '<table class="spec"><tbody>'+
+    '<tr><td class="l">延床/施工面積</td><td class="r">'+(p.nobiyuka||'-')+' ㎡（'+(p.tsubo||'-')+' 坪）</td></tr>'+
+    '<tr><td class="l">診療系（チェア）</td><td class="r">'+(p.chair||'-')+' 台</td></tr>'+
+    '<tr><td class="l">X線室 / 消毒 / 技工</td><td class="r">'+(p.xray||0)+' / '+(p.shodoku||0)+' / '+(p.gikou||0)+' 室</td></tr>'+
+    '<tr><td class="l">坪単価（税込目安）</td><td class="r">'+(d.tsuboUnitMan?(d.tsuboUnitMan*1.1).toFixed(1)+' 万/坪':'-')+'</td></tr>'+
+   '</tbody></table>'+
+   '<h3>お取引条件</h3>'+
+   '<div class="terms">・工　期：別途協議<br>・支払条件：契約時 / 上棟時 / 完成時 各1/3<br>・見積有効期限：'+expymd+'<br>・本書は図面・現況に基づく<b>概算</b>です。実施設計後に金額を精算します。<br>・消費税は「御見積金額」に含みます。</div>'+
+   '<h3>別途工事（本見積に含まず）</h3><ul>'+betsuH+'</ul>';
+  trs[trs.length-1].glue=true;
+  trs.push({h:'<tr class="ft"><td colspan="3">'+(tall?sideH:'')+'<div class="note2">※本見積は数量根拠に基づく積算概算です。詳細内訳は別紙にてご提示可能です。／ ハゼモト建設 Clinic Architect Pro</div>'+'</td></tr>',glue:false});
   var h=''+
   '<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>御見積書</title><style>'+
   '@page{size:A4 '+o.orient+';margin:10mm}*{box-sizing:border-box}'+
@@ -525,7 +630,7 @@ function makeProposal(){
   'table{width:100%;border-collapse:collapse;font-size:10.5px}'+
   'th,td{border:1px solid #cfd8e3;padding:4px 7px}th{background:#1f4e78;color:#fff}'+
   'td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}td.c,th.c{text-align:center}td.l{text-align:left}'+
-  'tfoot td{font-weight:700;background:#f0f4f9}'+
+  'tr.tot td{font-weight:700;background:#f0f4f9}tr.ft td{border:none;padding:0;text-align:left}'+PRINT_BREAK+
   'h3{font-size:11px;color:#1f4e78;margin:8px 0 4px;border-left:4px solid #1f4e78;padding-left:6px}'+
   '.spec td{border:1px solid #cfd8e3;padding:3px 6px}'+
   'ul{margin:3px 0 0;padding-left:16px}li{margin:1px 0}'+
@@ -534,7 +639,7 @@ function makeProposal(){
   '.note2{font-size:9px;color:#888;margin-top:6px}'+
   '@media print{.noprint{display:none}}'+
   '</style></head><body>'+
-  '<div class="noprint" style="text-align:right;margin-bottom:4px">'+custBand(cnt)+'<button onclick="window.print()">🖨 印刷 / PDF保存</button></div>'+
+  '<div class="noprint" style="text-align:right;margin-bottom:4px">'+custBand(cnt,custWarn(br,d.incl))+'<button onclick="window.print()">🖨 印刷 / PDF保存</button></div>'+
   '<div class="top"><div>'+
    '<h1>御 見 積 書</h1>'+
    '<div class="to">'+cust+'　御中</div>'+
@@ -552,41 +657,35 @@ function makeProposal(){
   '<div class="total"><div class="l2">御見積金額（税込）</div><div class="v">'+yen(d.incl)+'</div></div>'+
   '<div class="cols"><div class="colL">'+
    '<h3>工事内訳（工種別）</h3>'+
-   '<table><thead><tr><th class="l">工　種</th><th class="r">金額（税抜）</th><th class="c">構成比</th></tr></thead><tbody>'+rowsH+'</tbody>'+
-   '<tfoot><tr><td class="l">工事価格（税抜）</td><td class="r">'+yen(d.work)+'</td><td class="c">100%</td></tr>'+
-   '<tr><td class="l">消費税（10%）</td><td class="r">'+yen(d.incl-d.work)+'</td><td></td></tr>'+
-   '<tr><td class="l">御見積金額（税込）</td><td class="r">'+yen(d.incl)+'</td><td></td></tr></tfoot></table>'+
-  '</div><div class="colR">'+
-   '<h3>建物・計画諸元</h3>'+
-   '<table class="spec"><tbody>'+
-    '<tr><td class="l">延床/施工面積</td><td class="r">'+(p.nobiyuka||'-')+' ㎡（'+(p.tsubo||'-')+' 坪）</td></tr>'+
-    '<tr><td class="l">診療系（チェア）</td><td class="r">'+(p.chair||'-')+' 台</td></tr>'+
-    '<tr><td class="l">X線室 / 消毒 / 技工</td><td class="r">'+(p.xray||0)+' / '+(p.shodoku||0)+' / '+(p.gikou||0)+' 室</td></tr>'+
-    '<tr><td class="l">坪単価（税込目安）</td><td class="r">'+(d.tsuboUnitMan?(d.tsuboUnitMan*1.1).toFixed(1)+' 万/坪':'-')+'</td></tr>'+
-   '</tbody></table>'+
-   '<h3>お取引条件</h3>'+
-   '<div class="terms">・工　期：別途協議（着工後 約○ヶ月）<br>・支払条件：契約時 / 上棟時 / 完成時 各1/3<br>・見積有効期限：'+expymd+'<br>・本書は図面・現況に基づく<b>概算</b>です。実施設計で精算します。</div>'+
-   '<h3>別途工事（本見積に含まず）</h3><ul>'+betsuH+'</ul>'+
-  '</div></div>'+
-  '<div class="note2">※本見積は数量根拠に基づく積算概算です。詳細内訳は別紙にてご提示可能です。／ ハゼモト建設 Clinic Architect Pro</div>'+
+   '<table><thead><tr><th class="l">工　種</th><th class="r">金額（税抜）</th><th class="c">構成比</th></tr></thead>'+keepRows(trs)+'</table>'+
+  '</div>'+(tall?'':'<div class="colR">'+sideH+'</div>')+'</div>'+
   '</body></html>';
   var w=window.open('','_blank');
   if(!w){alert('ポップアップがブロックされました。ブラウザの設定で許可してください。');return;}
-  w.document.open();w.document.write(h);w.document.close();
+  var put=function(x){w.document.open();w.document.write(x);w.document.close();};
+  var fill=function(inc){put(h.replace('\u0000BETSU\u0000',function(){return betsuList(br.sekkei,inc);}));};
+  // 明細編集・復元中は手元の明細で判定する。保存時の総額と合わない古い保存は、明細が分からないので「含む」と書かない
+  if(d._edited){fill(EMETA&&EMETA.prevIncl?{}:incFlags(d.lines,d.useType));return;}
+  // 通常の画面は明細を持っていないので取りに行く。ウィンドウは待つ前に開いておく（後から開くとブロックされる）
+  var body=reqBody();body.detail=true;
+  put('<!doctype html><meta charset="utf-8"><title>御見積書</title><p style="font-family:sans-serif">作成中…</p>');
+  var inc=await fetchIncFlags(JSON.stringify(body),d.incl);
+  if(!w.closed)fill(inc);
 }
 
 // ===== 客先提出フォーム 小明細版（数量×単価 詳細内訳・売価のみ・A4縦） =====
 async function makeProposalDetail(){
   var st=document.getElementById('status');
-  var lines,work,incl;
-  if(EDIT&&ELINES.length){var ag=editedAgg();lines=ag.lines;work=ag.work;incl=ag.incl;st.textContent='';}
+  var lines,incl,src,limit,titles={};
+  if(EDIT&&ELINES.length){var ag=editedAgg();lines=ag.lines;incl=ag.incl;src=ag;limit=ag.limit;st.textContent='';}
   else{
     st.textContent='明細取得中…';
     var reqb=reqBody();reqb.detail=true;
     try{
       var r=await fetch(FN,{method:'POST',headers:{'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(reqb)});
       var d=await r.json();if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));
-      lines=(d.lines||[]).filter(function(l){return l.amount>0;});work=d.work;incl=d.incl;
+      src=d;incl=d.incl;
+      var sl=screenLines(d);limit=sl.bound;lines=sl.lines.filter(function(l){return l.amount>0;});
     }catch(e){st.textContent='⚠ '+e.message;alert('明細取得に失敗：'+e.message);return;}
     st.textContent='';
   }
@@ -601,14 +700,26 @@ async function makeProposalDetail(){
   var groups=[],gmap={};
   lines.forEach(function(l){if(!gmap[l.cat]){gmap[l.cat]={cat:l.cat,title:l.cattitle,items:[],sub:0};groups.push(gmap[l.cat]);}gmap[l.cat].items.push(l);gmap[l.cat].sub+=l.amount;});
   var cnt={n:0};
-  var bodyH=groups.map(function(g){
+  var keep=Number(src.elecOverride)>0?groups.map(function(g){return g.cat;}).indexOf(src.useType==='歯科新築'?'A.15':'T08'):-1;
+  var br=custBreakdown(src,groups.map(function(g){return g.sub;}),limit,keep,cnt);
+  if(br.at>=0){var bg=groups[br.at],bi=0;bg.items.forEach(function(l,i){if(l.amount>bg.items[bi].amount)bi=i;});
+    bg.items[bi]=Object.assign({},bg.items[bi],{amount:bg.items[bi].amount+br.delta});bg.sub+=br.delta;}
+  var trs=[];
+  groups.forEach(function(g){
     var its=g.items.map(function(l){
       var spec=custText(l.spec,cnt);
-      return '<tr><td class="l">'+custText(l.name,cnt,true)+(spec?'　<span class="sp">'+spec+'</span>':'')+'</td><td class="c">'+(l.qty)+'</td><td class="c">'+custText(l.unit,cnt)+'</td><td class="r">'+yen(l.price)+'</td><td class="r">'+yen(l.amount)+'</td></tr>';}).join('');
-    return '<tr class="cat"><td class="l" colspan="4">'+g.cat+'　'+custText(g.title,cnt,true)+'</td><td class="r">'+yen(g.sub)+'</td></tr>'+its;
-  }).join('');
-  var betsu=['医療機器本体（チェア・X線/CT・滅菌器等）','特殊什器・意匠グレードアップ','地盤改良・外構・駐車場本体','インフラ引込（電気増設・給排水本管）','IT・通信機器・院内LAN端末'];
-  var betsuH=betsu.map(function(b){return '<li>'+b+'</li>';}).join('');
+      return '<tr><td class="l">'+custText(l.name,cnt,true)+(spec?'　<span class="sp">'+spec+'</span>':'')+'</td><td class="c">'+(l.qty)+'</td><td class="c">'+custText(l.unit,cnt)+'</td><td class="r">'+yen(l.price)+'</td><td class="r">'+yen(l.amount)+'</td></tr>';});
+    trs.push({h:'<tr class="cat"><td class="l" colspan="4">'+g.cat+'　'+custText(g.title,cnt,true)+'</td><td class="r">'+yen(g.sub)+'</td></tr>',glue:true});
+    its.forEach(function(h){trs.push({h:h,glue:false});});
+  });
+  if(trs.length)trs[trs.length-1].glue=true;
+  br.extra.forEach(function(x){trs.push({h:'<tr class="cat ex"><td class="l" colspan="4">'+x[0]+'</td><td class="r">'+yen(x[1])+'</td></tr>',glue:true});});
+  [['工事価格（税抜）',br.work],['消費税（10%）',incl-br.work],['御見積金額（税込）',incl]].forEach(function(x){trs.push({h:'<tr class="tot"><td class="l" colspan="4">'+x[0]+'</td><td class="r">'+yen(x[1])+'</td></tr>',glue:true});});
+  var betsuH=betsuList(br.sekkei,EDIT&&EMETA&&EMETA.prevIncl?{}:incFlags(lines,src.useType));
+  trs.push({h:'<tr class="ft"><td colspan="5">'+
+  '<div class="foot"><div class="terms"><h3>お取引条件</h3>・工期：別途協議　・支払：契約時/上棟時/完成時 各1/3<br>・有効期限：'+expymd+'　・本書は図面・現況に基づく<b>概算</b>です。実施設計後に金額を精算します。</div>'+
+   '<div class="terms"><h3>別途工事（本見積に含まず）</h3><ul>'+betsuH+'</ul></div></div>'+
+  '<div style="font-size:8px;color:#888;margin-top:5px">※各金額は数量根拠に基づく積算です。／ ハゼモト建設 Clinic Architect Pro</div>'+'</td></tr>',glue:false});
   var h=''+
   '<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>御見積内訳書</title><style>'+
   '@page{size:A4 '+o.orient+';margin:9mm}*{box-sizing:border-box}'+
@@ -624,12 +735,12 @@ async function makeProposalDetail(){
   'td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}td.c,th.c{text-align:center}td.l{text-align:left}'+
   'tr.cat td{background:#e7eef7;font-weight:700;color:#1f4e78}'+
   '.sp{color:#999;font-size:8px}'+
-  'tfoot td{font-weight:800;background:#f0f4f9;font-size:10.5px}'+
-  '.foot{display:flex;justify-content:space-between;margin-top:8px;gap:14px}'+
+  'tr.tot td{font-weight:800;background:#f0f4f9;font-size:10.5px}tr.ft td{border:none;padding:0;text-align:left}'+PRINT_BREAK+
+  '.foot{display:flex;justify-content:space-between;margin-top:8px;gap:14px;break-inside:avoid;page-break-inside:avoid}'+
   '.terms{font-size:8.5px;line-height:1.6;flex:1}h3{font-size:9.5px;color:#1f4e78;margin:4px 0 2px;border-left:3px solid #1f4e78;padding-left:5px}ul{margin:2px 0 0;padding-left:14px}li{margin:0.5px 0}'+
   '@media print{.noprint{display:none}}'+
   '</style></head><body>'+
-  '<div class="noprint" style="text-align:right;margin-bottom:3px">'+custBand(cnt)+'<button onclick="window.print()">🖨 印刷 / PDF保存</button></div>'+
+  '<div class="noprint" style="text-align:right;margin-bottom:3px">'+custBand(cnt,custWarn(br,incl))+'<button onclick="window.print()">🖨 印刷 / PDF保存</button></div>'+
   '<div class="top"><div><h1>御見積内訳書</h1><div class="to">'+cust+'　御中</div>'+
    '<div class="meta">件名：'+kenmei+'</div>'+
    '<div class="meta">延床 '+(p.nobiyuka||'-')+'㎡（'+(p.tsubo||'-')+'坪）／チェア '+(p.chair||'-')+'台</div></div>'+
@@ -638,13 +749,7 @@ async function makeProposalDetail(){
     '<div>TEL 093-931-0521　登録番号 T8290801003082</div><div>代表取締役 櫨本 健一'+(staff?'　担当：'+staff:'')+'</div></div></div>'+
   '<div class="total"><div class="l2">御見積金額（税込）</div><div class="v">'+yen(incl)+'</div></div>'+
   '<table><thead><tr><th class="l">名称・仕様</th><th class="c">数量</th><th class="c">単位</th><th class="r">単価</th><th class="r">金額</th></tr></thead>'+
-   '<tbody>'+bodyH+'</tbody>'+
-   '<tfoot><tr><td class="l" colspan="4">工事価格（税抜）</td><td class="r">'+yen(work)+'</td></tr>'+
-    '<tr><td class="l" colspan="4">消費税（10%）</td><td class="r">'+yen(incl-work)+'</td></tr>'+
-    '<tr><td class="l" colspan="4">御見積金額（税込）</td><td class="r">'+yen(incl)+'</td></tr></tfoot></table>'+
-  '<div class="foot"><div class="terms"><h3>お取引条件</h3>・工期：別途協議　・支払：契約時/上棟時/完成時 各1/3<br>・有効期限：'+expymd+'　・本書は図面・現況に基づく<b>概算</b>です。実施設計で精算します。</div>'+
-   '<div class="terms"><h3>別途工事（本見積に含まず）</h3><ul>'+betsuH+'</ul></div></div>'+
-  '<div style="font-size:8px;color:#888;margin-top:5px">※各金額は数量根拠に基づく積算です。／ ハゼモト建設 Clinic Architect Pro</div>'+
+   keepRows(trs)+'</table>'+
   '</body></html>';
   var w=window.open('','_blank');
   if(!w){alert('ポップアップがブロックされました。ブラウザ設定で許可してください。');return;}
@@ -726,7 +831,10 @@ async function enterEdit(){var st=document.getElementById('status');st.textConte
   var body=reqBody();body.detail=true;
   try{var r=await fetch(FN,{method:'POST',headers:{'apikey':PUB_KEY,'Authorization':'Bearer '+AUTHTOKEN,'x-app-token':APP_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(body)});
     var d=await r.json();if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));
-    applyRole(d);ELINES=d.lines||[];EMETA={genbaR:d.genbaR,ippanR:d.ippanR,sekkei:d.sekkei,opt:d.opt,tsubo:params().tsubo};
+    applyRole(d);var sl=screenLines(d);ELINES=sl.lines;
+    EMETA={genbaR:d.genbaR,ippanR:d.ippanR,sekkei:d.sekkei,opt:d.opt,tsubo:params().tsubo,specFactor:sl.specFactor,elecOverride:sl.elecOverride,adjust:sl.adjust,
+      optNames:optNamesOf(d),base:{sum:sl.sum,work:d.work,incl:d.incl}};
+    document.getElementById('oldNote').style.display='none';
     EDIT=true;renderEdit();recalcEdit();
     document.getElementById('tbl').style.display='none';document.getElementById('editWrap').style.display='block';
     st.textContent='✏️ 明細編集モード：数量・単価を直接修正できます（自動計算は停止中）';
@@ -748,16 +856,14 @@ function toggleLine(i,on){ELINES[i].excluded=!on;var r=document.getElementById('
   if(r)r.style.cssText=on?'':'opacity:.4;text-decoration:line-through';recalcEdit();}
 function editLine(i,f,v){var fld=(f===0?'qty':'price');ELINES[i][fld]=parseFloat(v)||0;ELINES[i].amount=Math.round(ELINES[i].qty*ELINES[i].price);
   document.getElementById('amt'+i).textContent=yen(ELINES[i].amount);recalcEdit();}
-function recalcEdit(){var m=EMETA;var direct=0;ELINES.forEach(function(l){if(!l.excluded)direct+=l.amount;});
-  var genba=Math.round(direct*m.genbaR),ippan=Math.round(direct*m.ippanR);
-  var work=direct+genba+ippan+(m.sekkei||0)+(m.opt||0);var incl=Math.round(work*1.1);
+function recalcEdit(){var m=EMETA;var t=editTotals(),work=t.work,incl=t.incl;
   document.getElementById('incl').textContent=yen(incl);
   document.getElementById('excl').textContent=yen(work);
   document.getElementById('tsuboUnit').textContent=m.tsubo?man(work/m.tsubo)+'/坪':'-';
   document.getElementById('margin').textContent='編集中';
   var sb=document.getElementById('specBadge');sb.textContent='✏️ 明細編集モード';sb.style.display='inline-block';
-  LAST=Object.assign({},LAST||{},{work:work,incl:incl});}
-function exitEdit(){if(!EDIT)return;EDIT=false;document.getElementById('editWrap').style.display='none';document.getElementById('editWrap').innerHTML='';document.getElementById('tbl').style.display='';document.getElementById('specBadge').style.display='none';run();}
+  LAST=Object.assign({},LAST||{},{work:work,incl:incl});showPrev();}
+function exitEdit(){if(!EDIT)return;EDIT=false;LAST=null;document.getElementById('oldNote').style.display='none';document.getElementById('editWrap').style.display='none';document.getElementById('editWrap').innerHTML='';document.getElementById('tbl').style.display='';document.getElementById('specBadge').style.display='none';run();}
 
 async function checkPower(){window.__elecChecked=true;var el=document.getElementById('powerResult');el.innerHTML='電気容量を計算中…';
   var p=params();var ackw=num('e_ackw')||(num('ac_s')*5+num('ac_k')*3);
@@ -836,7 +942,9 @@ async function restoreActivity(id){var st=document.getElementById('status');st.t
     setv('nobiyuka',row.floor_area_m2);setv('kenchiku',row.building_area_m2);setv('tsubo',row.area_tsubo);
     setv('shinsatsu',pr.shinsatsu);setv('kyosei',pr.kyosei);setv('xray',pr.xray);setv('xarea',pr.xarea);
     setv('shodoku',pr.shodoku);setv('gikou',pr.gikou);setv('tearai',pr.tearai);setv('toilet',pr.toilet);setv('ac_s',pr.ac_s);setv('ac_k',pr.ac_k);
-    if(pr.spec_factor&&pr.spec_factor!=1){var sf=document.getElementById('specf');if(sf)sf.value=Number(pr.spec_factor).toFixed(2);}
+    var mt=row.meta||{},sfv=Number(mt.v?mt.specFactor:pr.spec_factor)||1;
+    document.getElementById('specf').value=sfv.toFixed(2);
+    document.getElementById('elec_override').value=(mt.v&&mt.elecOverride>0)?mt.elecOverride:''; // 前の案件の上書き額を残さない
     setv('act_customer',row.customer_name);setv('act_staff',row.assigned_staff);
     if(row.status)document.getElementById('act_status').value=row.status;
     if(row.accuracy)document.getElementById('act_acc').value=row.accuracy;
@@ -845,7 +953,17 @@ async function restoreActivity(id){var st=document.getElementById('status');st.t
     if(hasLines){
       var rt=null;try{rt=await fetchRates();}catch(e){if(!row.meta)throw e;}
       ELINES=row.lines.map(function(l){return {cat:l.cat||'',cattitle:l.cattitle||l.cat||'',name:l.name||'',spec:l.spec||'',unit:l.unit||'',qty:l.qty||0,price:l.price||0,amount:l.amount||Math.round((l.qty||0)*(l.price||0)),genkyo:GENKA?(l.genkyo||''):''};});
-      EMETA=row.meta||{genbaR:rt.genbaR,ippanR:rt.ippanR,sekkei:PT[pt].sekkei,opt:0,tsubo:row.area_tsubo};
+      EMETA=Object.assign({},row.meta||{genbaR:rt.genbaR,ippanR:rt.ippanR,sekkei:PT[pt].sekkei,opt:0,tsubo:row.area_tsubo});
+      var sum0=ELINES.reduce(function(a,l){return a+(l.amount||0);},0);
+      if(EMETA.v)EMETA.base={sum:sum0,work:EMETA.work,incl:EMETA.incl};
+      else{ // 版の印が無い古い保存：丸めで説明できる差なら保存時の総額に合わせ、超える差は合わせ込まずに知らせる
+        EMETA.adjust=0;delete EMETA.base;delete EMETA.prevIncl;
+        var tx=Number(row.total_amount_excl),ti=Number(row.total_amount_incl),now=editTotals(),rate=1+(EMETA.genbaR||0)+(EMETA.ippanR||0);
+        if(tx&&ti){
+          if(ti===now.incl||Math.abs(tx-now.work)<=roundBound(ELINES.length,sfv)*rate+2){
+            if(ti!==now.incl)EMETA.adjust=(tx-(EMETA.sekkei||0)-(EMETA.opt||0))/rate-sum0;
+            EMETA.base={sum:sum0,work:tx,incl:ti};}
+          else EMETA.prevIncl=ti;}}
       renderEdit();recalcEdit();rateNote(rt);
       document.getElementById('tbl').style.display='none';document.getElementById('editWrap').style.display='block';
       st.innerHTML='📥 「'+(row.customer_name||'')+'」を復元しました（保存時の明細・金額を再現）。修正して「☁ 活動DBに保存」で改訂版を保存できます。';
